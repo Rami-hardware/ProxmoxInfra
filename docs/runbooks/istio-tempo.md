@@ -56,7 +56,9 @@ the annotation) so they get a fresh, enrolled sandbox:
   /31) or a new caller namespace. Quick test from outside the allowed set:
   `kubectl -n default run np-probe --image=busybox:1.36 --rm -i --restart=Never -- nc -z -w 5 <pod-ip> <port>`.
 - Out of the mesh on purpose (`istio.io/dataplane-mode: none`):
-  speedtest-exporter, blackbox-exporter-public.
+  speedtest-exporter, blackbox-exporter-public, qbittorrent (libtorrent binds
+  its TCP sockets to eth0, which breaks the redirect to ztunnel; tracker
+  announces timed out).
 - Roll a namespace back to sidecars: `kubectl label ns <ns>
   istio.io/dataplane-mode- istio-injection=enabled`, then restart its
   deployments (and set the same in k3s_apps_ambient_namespaces).
