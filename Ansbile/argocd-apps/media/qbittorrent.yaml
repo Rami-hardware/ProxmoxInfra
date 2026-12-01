@@ -53,6 +53,11 @@ spec:
     metadata:
       labels:
         app: qbittorrent
+        # Outside the mesh: libtorrent binds tracker/peer TCP sockets to eth0
+        # (SO_BINDTODEVICE), and ambient's redirect to ztunnel goes over
+        # loopback, so those SYNs were silently dropped — HTTP tracker
+        # announces always "timed out". uTP/UDP was unaffected.
+        istio.io/dataplane-mode: none
     spec:
       serviceAccountName: qbittorrent
       dnsPolicy: None
