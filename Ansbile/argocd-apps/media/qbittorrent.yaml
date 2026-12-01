@@ -55,6 +55,21 @@ spec:
         app: qbittorrent
     spec:
       serviceAccountName: qbittorrent
+      dnsPolicy: None
+      dnsConfig:
+        # Cluster DNS only, same as the other media apps. ndots:1 so tracker
+        # hostnames resolve in one query instead of walking every search
+        # domain (default ndots:5) — with hundreds of public trackers that
+        # backlog made private HTTP tracker announces time out.
+        nameservers:
+          - "10.43.0.10"
+        searches:
+          - "media.svc.cluster.local"
+          - "svc.cluster.local"
+          - "cluster.local"
+        options:
+          - name: ndots
+            value: "1"
       nodeSelector:
         kubernetes.io/hostname: media-server
       containers:
