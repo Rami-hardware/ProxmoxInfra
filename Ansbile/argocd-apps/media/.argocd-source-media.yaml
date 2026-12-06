@@ -5,7 +5,7 @@ kustomize:
   - linuxserver/bazarr@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6
   - linuxserver/radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b
   - linuxserver/prowlarr@sha256:5411875d60114c4cedeb0a681b531da790b22e1901d7b15563a742dccea6e628
-  - linuxserver/qbittorrent@sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163
+  - linuxserver/qbittorrent@sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a
   - ghcr.io/flaresolverr/flaresolverr@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
   - ghcr.io/thecfu/scraparr@sha256:eb351ea056f3e97e47c738f0f3942d0c5e5510207fc61d989dd3458180cbaf8d
   - linuxserver/sonarr@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535
