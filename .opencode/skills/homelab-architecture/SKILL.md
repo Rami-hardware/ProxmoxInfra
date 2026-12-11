@@ -14,6 +14,7 @@ description: Use when you need the host/IP/role map, which layer owns what (Terr
 | `monitoring-server` | .203 | K3s worker, `monitoring` ns (Prometheus, Grafana, Loki, Alertmanager); ingress-nginx replica; unbound (secondary DNS) |
 | `git-k3s-server` | .204 | K3s control plane + ArgoCD/Image Updater; ingress-nginx replica; Tempo + istiod (`istio-system`) |
 | `ci-runner-1` / `-2` / `-3` | .205 / .206 / .207 | Unprivileged LXCs (Terraform `containers`, vmid 205–207): GitHub Actions runners, label `lxc`, no Docker (nesting only) |
+| `storj-node` | .208 | Storj storage node VM (vmid 512, Terraform key `storj`): 1 TB data disk (scsi1) on ZFS `tank`; not a k3s node, no Ansible playbook yet |
 | `host-node` | .250 | Proxmox host itself (ZFS, backups) |
 
 **Ansible vs ArgoCD ownership:**

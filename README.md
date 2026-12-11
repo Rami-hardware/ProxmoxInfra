@@ -50,6 +50,7 @@ Three layers, each with a clear owner:
 | `monitoring-server` | 192.168.10.203 | 2 / 8 GB | K3s agent (`monitoring`), Unbound (secondary DNS), ingress-nginx replica |
 | `git-k3s-server` | 192.168.10.204 | 3 / 7 GB | K3s control plane (sqlite), ArgoCD, Istio, Tempo, ingress-nginx replica |
 | `ci-runner-1/2/3` | 192.168.10.205-207 | 2 / 2 GB each | Unprivileged LXCs, two GitHub Actions runners each (6 parallel jobs) |
+| `storj-node` | 192.168.10.208 | 2 / 2 GB | Storj storage node, 1 TB data disk on ZFS `tank`; not in k3s |
 
 VM 100 is the owner's macOS test VM: not managed by Terraform, excluded from
 backups (it shares media's GPU), never started while media runs.
