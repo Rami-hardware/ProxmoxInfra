@@ -25,7 +25,7 @@
 - name: Deploy istio-cni via Helm
   kubernetes.core.helm:
     name: istio-cni
-    chart_ref: istio/cni
+    chart_ref: "{{ k3s_apps_istio_chart_repo }}/cni"
     chart_version: "{{ k3s_apps_istio_version }}"
     release_namespace: istio-system
     release_values:
@@ -48,7 +48,7 @@
 - name: Deploy ztunnel via Helm
   kubernetes.core.helm:
     name: ztunnel
-    chart_ref: istio/ztunnel
+    chart_ref: "{{ k3s_apps_istio_chart_repo }}/ztunnel"
     chart_version: "{{ k3s_apps_istio_version }}"
     release_namespace: istio-system
     release_values:

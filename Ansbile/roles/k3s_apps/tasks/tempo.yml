@@ -23,7 +23,7 @@
 - name: Deploy Istiod via Helm
   kubernetes.core.helm:
     name: istiod
-    chart_ref: istio/istiod
+    chart_ref: "{{ k3s_apps_istio_chart_repo }}/istiod"
     chart_version: "{{ k3s_apps_istio_version }}"
     release_namespace: istio-system
     release_values:

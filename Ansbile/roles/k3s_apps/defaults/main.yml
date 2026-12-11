@@ -43,6 +43,8 @@ k3s_apps_ingress_trusted_nodes:
 # Gateway API release it was built against (istio/istio go.mod).
 # renovate: datasource=github-releases depName=istio/istio
 k3s_apps_istio_version: "1.30.8"
+# OCI registry for the Istio charts (the HTTP repo returns 403).
+k3s_apps_istio_chart_repo: "oci://gcr.io/istio-release/charts"
 
 # Helm charts pinned to what was installed on 2026-11-13 (they used to float to
 # the newest chart on every deploy). Bump on purpose.
