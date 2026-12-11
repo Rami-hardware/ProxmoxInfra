@@ -1,29 +1,23 @@
 ---
 # ── Istio service mesh via Helm ───────────────────────────────────────────────
-- name: Add Istio Helm repo
+# Istio charts come from the OCI registry: the old HTTP repo
+# (istio-release.storage.googleapis.com) answers 403 since 2026-12. Drop it so
+# `helm repo update` stops serving its stale index.
+- name: Remove legacy Istio Helm repo
   ansible.builtin.command:
-    cmd: helm repo add istio https://istio-release.storage.googleapis.com/charts
+    cmd: helm repo remove istio
   environment:
     KUBECONFIG: /etc/rancher/k3s/k3s.yaml
     HELM_REPOSITORY_CONFIG: /etc/helm/repositories.yaml
     HELM_REPOSITORY_CACHE: /etc/helm/cache
   register: k3s_apps_helm_repo_istio
-  changed_when: "'already exists' not in k3s_apps_helm_repo_istio.stdout"
-  failed_when: k3s_apps_helm_repo_istio.rc != 0 and 'already exists' not in k3s_apps_helm_repo_istio.stdout
-
-- name: Update Helm repos (Istio)
-  ansible.builtin.command:
-    cmd: helm repo update
-  environment:
-    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
-    HELM_REPOSITORY_CONFIG: /etc/helm/repositories.yaml
-    HELM_REPOSITORY_CACHE: /etc/helm/cache
-  changed_when: false
+  changed_when: k3s_apps_helm_repo_istio.rc == 0
+  failed_when: k3s_apps_helm_repo_istio.rc != 0 and 'no repo named' not in k3s_apps_helm_repo_istio.stderr
 
 - name: Deploy Istio base (CRDs) via Helm
   kubernetes.core.helm:
     name: istio-base
-    chart_ref: istio/base
+    chart_ref: "{{ k3s_apps_istio_chart_repo }}/base"
     chart_version: "{{ k3s_apps_istio_version }}"
     release_namespace: istio-system
     create_namespace: true
