@@ -10,5 +10,5 @@ kustomize:
   - ghcr.io/thecfu/scraparr@sha256:eb351ea056f3e97e47c738f0f3942d0c5e5510207fc61d989dd3458180cbaf8d
   - linuxserver/sonarr@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535
   - ghcr.io/connorgallopo/tracearr@sha256:37ddcc5b27d7be361148f9968d67f032d09d98fab7f6553a723c9889f6c69194
-  - redis@sha256:2bde1a2433be5f310d1be735ac9024348caee9e03de84e20f17bc324d8c04177
+  - redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
   - timescale/timescaledb-ha@sha256:861802f3d46d81490052e5a5f01be902ea4a276e90e7644164b13338483120b2
