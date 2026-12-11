@@ -96,6 +96,40 @@ vms = {
       }
     ]
   }
+
+  # Storj storage node. OS on the NVMe, node data on its own disk in the
+  # tank ZFS pool. Not a k3s node. Port 28967 TCP+UDP forwarded through the
+  # eLife router and the hEX.
+  storj = {
+    name       = "storj-node"
+    vmid       = 512
+    ip         = "192.168.10.208/24"
+    cores      = 2
+    memory     = 2048
+    ciuser     = "storj"
+    cipassword = ""
+    hostpcis   = []
+    disks = [
+      {
+        datastore_id = "local-lvm"
+        interface    = "scsi0"
+        size         = 20
+        file_format  = "raw"
+        file_id      = ""
+        iothread     = true
+        discard      = "on"
+      },
+      {
+        datastore_id = "tank"
+        interface    = "scsi1"
+        size         = 1000
+        file_format  = "raw"
+        file_id      = ""
+        iothread     = true
+        discard      = "on"
+      }
+    ]
+  }
 }
 
 # GitHub Actions runners (Ansible: ci-runners.yml). 2 GB is a cgroup limit,
