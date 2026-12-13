@@ -2,7 +2,7 @@ kustomize:
   images:
   - ghcr.io/seerr-team/seerr@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
   - jellyfin/jellyfin@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
-  - linuxserver/bazarr@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada
+  - linuxserver/bazarr@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
   - linuxserver/radarr@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
   - linuxserver/prowlarr@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
   - linuxserver/qbittorrent@sha256:f9ce3b344bcbb2b5921392879a2a8347fe03b52ee4c66fbe35ef5bc526545a5c
