@@ -25,8 +25,6 @@ Homelab infra: Proxmox VMs provisioned with Terraform, configured with Ansible, 
 | `docs/` | `rebuild.md` (DR), `runbooks/` (one per alert area), incident template |
 | `.opencode/skills/` | Area skills (symlinked into `.claude/skills/`) |
 
-Untracked files at the repo root (`clean_subs.py`, `spider-man/`, `*.srt`, `Modelfile`, `docs/superpowers/`, tfstate backups) are owner scratch — not infra, never stage them.
-
 ## Load-Bearing Quirks — DO NOT "FIX"
 
 - `Ansbile/` is misspelled on purpose — referenced by workflows, ArgoCD Application CRs, and `.ansible-lint`. Never rename.
