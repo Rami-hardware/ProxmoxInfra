@@ -1,0 +1,134 @@
+---
+# Homarr home board — dashboard as code. Applied by files/homarr_board.py
+# (tasks/homarr.yml) through Homarr's API: anything changed in the Homarr UI
+# is reverted on the next homarr run. Edit here, push, let CI apply it.
+#
+# Grid: {{ k3s_apps_homarr_board_columns }} columns, one section. Positions are
+# x/y (top-left cell) and w/h in cells.
+#
+#   x: 0         4         8        12
+#      +---------+---------+---------+
+#   y0 | weather | clock   | news    |
+#   y2 | media   | infra   |         |
+#      | apps    | apps    |         |
+#   y4 +---------+---------+---------+
+#
+# Live tiles (Jellyfin now playing, system health, downloads...) need Homarr
+# integrations and mesh access first; add them below y4 when that lands.
+{% set lan = local_dns_lan_domain %}
+{% set icon = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/' %}
+{# name, link, icon, description — order = tile order (4 per row) #}
+{% set media_apps = [
+  ['Jellyfin',    'https://jellyfin.' ~ lan,    'jellyfin',    'Movies & TV'],
+  ['Seerr',       'https://seerr.' ~ lan,       'seerr',       'Request movies & shows'],
+  ['Tracearr',    'https://tracearr.' ~ lan,    'tracearr',    'Jellyfin playback stats'],
+  ['Sonarr',      'https://sonarr.' ~ lan,      'sonarr',      'TV shows'],
+  ['Radarr',      'https://radarr.' ~ lan,      'radarr',      'Movies'],
+  ['Prowlarr',    'https://prowlarr.' ~ lan,    'prowlarr',    'Indexers'],
+  ['Bazarr',      'https://bazarr.' ~ lan,      'bazarr',      'Subtitles'],
+  ['qBittorrent', 'https://qbittorrent.' ~ lan, 'qbittorrent', 'Downloads'],
+] %}
+{% set infra_apps = [
+  ['Proxmox',      'https://server.' ~ lan,       'proxmox',      'Hypervisor'],
+  ['ArgoCD',       'https://argocd.' ~ lan,       'argo-cd',      'GitOps deployments'],
+  ['AdGuard Home', 'https://adguard.' ~ lan,      'adguard-home', 'DNS & ad blocking'],
+  ['Grafana',      'https://grafana.' ~ lan,      'grafana',      'Dashboards & logs'],
+  ['Prometheus',   'https://prometheus.' ~ lan,   'prometheus',   'Metrics (admin LAN only)'],
+  ['Alertmanager', 'https://alertmanager.' ~ lan, 'alertmanager', 'Alerts (admin LAN only)'],
+  ['GitHub',       'https://github.com/Rami-hardware/ProxmoxInfra', 'github', 'This repo & CI'],
+  ['Cloudflare',   'https://dash.cloudflare.com', 'cloudflare',   'Tunnel & DNS'],
+] %}
+
+board:
+  name: "{{ k3s_apps_homarr_board_name }}"
+  columns: {{ k3s_apps_homarr_board_columns }}
+  public: true   # LAN-only anyway; shows without logging in
+  home: true     # global home board, desktop and mobile
+
+settings:
+  pageTitle: Homelab
+  metaTitle: Homelab
+  primaryColor: "#40c057"
+  secondaryColor: "#2f9e44"
+  opacity: 90
+  itemRadius: lg
+  # Pings from the Homarr pod can't reach the apps yet (mesh policy), so
+  # status dots would all be red. Turn on with the live-tiles work.
+  disableStatus: true
+
+apps:
+{% for a in media_apps + infra_apps %}
+  - name: "{{ a[0] }}"
+    href: "{{ a[1] }}"
+    iconUrl: "{{ icon }}{{ a[2] }}.svg"
+    description: "{{ a[3] }}"
+    pingUrl: null
+{% endfor %}
+
+sections:
+  - {key: main, kind: empty, y: 0}
+
+items:
+  - key: weather
+    kind: weather
+    section: main
+    x: 0
+    y: 0
+    w: 4
+    h: 2
+    options:
+      location: {{ k3s_apps_homarr_weather_location | to_json }}
+      showCity: true
+      hasForecast: true
+      forecastDayCount: 5
+      isFormatFahrenheit: false
+      dateFormat: "dddd, MMMM D"
+
+  - key: clock
+    kind: clock
+    section: main
+    x: 4
+    y: 0
+    w: 4
+    h: 2
+    options:
+      is24HourFormat: true
+      showSeconds: false
+      showDate: true
+      dateFormat: "dddd, MMMM D"
+      useCustomTimezone: true
+      timezone: "{{ k3s_apps_homarr_timezone }}"
+      customTitleToggle: false
+
+  - key: news
+    kind: rssFeed
+    section: main
+    x: 8
+    y: 0
+    w: 4
+    h: 4
+    options:
+      feedUrls: {{ k3s_apps_homarr_news_feeds | to_json }}
+      maximumAmountPosts: 30
+      textLinesClamp: 2
+      enableRtl: false
+      hideDescription: false
+      showPosterImage: true
+
+{% for group, apps, x0 in [['media', media_apps, 0], ['infra', infra_apps, 4]] %}
+{% for a in apps %}
+  - key: "app-{{ a[0] | lower | regex_replace('[^a-z0-9]+', '-') }}"
+    kind: app
+    app: "{{ a[0] }}"
+    section: main
+    x: {{ x0 + loop.index0 % 4 }}
+    y: {{ 2 + loop.index0 // 4 }}
+    w: 1
+    h: 1
+    options:
+      openInNewTab: true
+      showTitle: true
+      showDescriptionTooltip: true
+      pingEnabled: false
+{% endfor %}
+{% endfor %}

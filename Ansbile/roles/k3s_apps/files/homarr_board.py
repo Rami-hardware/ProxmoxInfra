@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Apply a Homarr board definition through Homarr's API (dashboard as code).
+
+The definition is templates/homarr-board.yml.j2, rendered to JSON by
+tasks/homarr.yml. Usage: homarr_board.py <board.json>, with HOMARR_URL and
+HOMARR_API_KEY in the environment. Stdlib only.
+
+Idempotent: apps are upserted by name, the board's sections and items are
+saved only when they differ from git (edits made in the UI are reverted),
+and settings / home-board changes are made only when needed. Prints one JSON
+line: {"changed": bool, "actions": [...]}.
+
+Section and item IDs are derived from the board name and the keys in the
+definition, so they stay stable across runs. Apps that are not in the
+definition are left alone (they may be used by other boards).
+"""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+URL = os.environ["HOMARR_URL"].rstrip("/")
+KEY = os.environ["HOMARR_API_KEY"]
+ADVANCED_DEFAULTS = {"title": None, "customCssClasses": [], "borderColor": ""}
+actions = []
+
+
+def call(method, path, body=None):
+    req = urllib.request.Request(
+        URL + path, method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"ApiKey": KEY, "Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            raw = resp.read()
+    except urllib.error.HTTPError as err:
+        sys.exit(f"{method} {path} -> HTTP {err.code}: {err.read().decode()[:2000]}")
+    return json.loads(raw) if raw else None
+
+
+def trpc_query(proc, data):
+    query = urllib.parse.quote(json.dumps({"json": data}))
+    return call("GET", f"/api/trpc/{proc}?input={query}")["result"]["data"]["json"]
+
+
+def trpc_mutate(proc, data):
+    return call("POST", f"/api/trpc/{proc}", {"json": data})
+
+
+def wait_ready():
+    for _ in range(30):
+        try:
+            req = urllib.request.Request(URL + "/api/info", headers={"ApiKey": KEY})
+            with urllib.request.urlopen(req, timeout=5):
+                return
+        except (urllib.error.URLError, OSError):
+            time.sleep(5)
+    sys.exit(f"Homarr at {URL} did not answer /api/info within 150 s")
+
+
+def upsert_apps(apps):
+    existing = {a["name"]: a for a in call("GET", "/api/apps")}
+    ids = {}
+    for app in apps:
+        want = {
+            "name": app["name"],
+            "description": app.get("description"),
+            "iconUrl": app["iconUrl"],
+            "href": app["href"],
+            "pingUrl": app.get("pingUrl"),
+        }
+        cur = existing.get(app["name"])
+        if cur is None:
+            created = call("POST", "/api/apps", want)
+            ids[app["name"]] = created.get("appId") or created["id"]
+            actions.append(f"app created: {app['name']}")
+        else:
+            ids[app["name"]] = cur["id"]
+            if any(cur.get(k) != v for k, v in want.items()):
+                call("PATCH", f"/api/apps/{cur['id']}", want)
+                actions.append(f"app updated: {app['name']}")
+    return ids
+
+
+def get_board(name):
+    if not any(b["name"] == name for b in call("GET", "/api/boards")):
+        return None
+    return trpc_query("board.getBoardByName", {"name": name})
+
+
+def ensure_board(spec):
+    name = spec["name"]
+    board = get_board(name)
+    if board is None:
+        call("POST", "/api/boards",
+             {"name": name, "columnCount": spec["columns"], "isPublic": spec["public"]})
+        actions.append(f"board created: {name}")
+        board = get_board(name)
+    if board["isPublic"] != spec["public"]:
+        call("PATCH", f"/api/boards/{board['id']}/visibility",
+             {"visibility": "public" if spec["public"] else "private"})
+        actions.append(f"board visibility: {'public' if spec['public'] else 'private'}")
+    base = min(board["layouts"], key=lambda layout: layout["breakpoint"])
+    if base["columnCount"] != spec["columns"]:
+        layouts = [dict(layout, columnCount=spec["columns"]) if layout["id"] == base["id"] else layout
+                   for layout in board["layouts"]]
+        trpc_mutate("board.saveLayouts", {"id": board["id"], "layouts": layouts})
+        actions.append(f"board columns: {base['columnCount']} -> {spec['columns']}")
+        board = get_board(name)  # a column change gives the layout a new id
+    return board
+
+
+def stable_id(board_name, kind, key):
+    return f"{board_name}-{kind}-{key}"[:64]
+
+
+def desired_sections(board_name, sections):
+    out = []
+    for sec in sections:
+        item = {"id": stable_id(board_name, "s", sec["key"]), "kind": sec["kind"],
+                "yOffset": sec["y"], "xOffset": 0}
+        if sec["kind"] == "category":
+            item.update(name=sec["name"], collapsed=sec.get("collapsed", False))
+        out.append(item)
+    return out
+
+
+def desired_items(board_name, items, layout_id, app_ids):
+    out = []
+    for it in items:
+        options = dict(it.get("options", {}))
+        if "app" in it:
+            options["appId"] = app_ids[it["app"]]
+        if "apps" in it:
+            options["items"] = [app_ids[name] for name in it["apps"]]
+        out.append({
+            "id": stable_id(board_name, "i", it["key"]),
+            "kind": it["kind"],
+            "options": options,
+            "integrationIds": [],
+            "advancedOptions": dict(ADVANCED_DEFAULTS, **it.get("advanced", {})),
+            "layouts": [{
+                "layoutId": layout_id,
+                "sectionId": stable_id(board_name, "s", it["section"]),
+                "xOffset": it["x"], "yOffset": it["y"],
+                "width": it["w"], "height": it["h"],
+            }],
+        })
+    return out
+
+
+def normalize(sections, items):
+    """Comparable form of a board's content (key order and extra fields ignored)."""
+    sec = sorted(
+        (json.dumps({k: s.get(k) for k in ("id", "kind", "yOffset", "xOffset", "name", "collapsed")
+                     if k in s or s["kind"] == "category"}, sort_keys=True)
+         for s in sections))
+    itm = sorted(
+        json.dumps({
+            "id": i["id"], "kind": i["kind"], "options": i["options"],
+            "integrationIds": sorted(i.get("integrationIds", [])),
+            "advancedOptions": i.get("advancedOptions", {}),
+            "layouts": sorted(
+                ({k: lay[k] for k in ("layoutId", "sectionId", "xOffset", "yOffset", "width", "height")}
+                 for lay in i["layouts"]), key=lambda lay: lay["layoutId"]),
+        }, sort_keys=True)
+        for i in items)
+    return sec, itm
+
+
+def main():
+    spec = json.load(open(sys.argv[1]))
+    wait_ready()
+    app_ids = upsert_apps(spec["apps"])
+    board = ensure_board(spec["board"])
+    name = spec["board"]["name"]
+    if len(board["layouts"]) > 1:
+        actions.append("warning: board has extra layouts; only the base layout is managed")
+    base = min(board["layouts"], key=lambda layout: layout["breakpoint"])
+
+    sections = desired_sections(name, spec["sections"])
+    items = desired_items(name, spec["items"], base["id"], app_ids)
+    if normalize(sections, items) != normalize(board["sections"], board["items"]):
+        trpc_mutate("board.saveBoard", {"id": board["id"], "sections": sections, "items": items})
+        actions.append(f"board content saved ({len(sections)} sections, {len(items)} items)")
+
+    settings = spec.get("settings", {})
+    if any(board.get(k) != v for k, v in settings.items()):
+        call("PATCH", f"/api/boards/{board['id']}/settings", settings)
+        actions.append("board settings updated")
+
+    if spec["board"].get("home"):
+        current = call("GET", "/api/settings/board")
+        if current.get("homeBoardId") != board["id"] or current.get("mobileHomeBoardId") != board["id"]:
+            call("PATCH", "/api/settings/board",
+                 {"homeBoardId": board["id"], "mobileHomeBoardId": board["id"]})
+            actions.append("set as global home board (desktop + mobile)")
+
+    print(json.dumps({"changed": bool([a for a in actions if not a.startswith("warning")]),
+                      "actions": actions}))
+
+
+if __name__ == "__main__":
+    main()
