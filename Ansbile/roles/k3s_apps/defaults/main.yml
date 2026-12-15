@@ -108,7 +108,7 @@ k3s_apps_homarr_encryption_secret: homarr-db-encryption
 # hand). While neither is set the board step is skipped with a warning.
 k3s_apps_homarr_api_key: "{{ lookup('env', 'HOMARR_API_KEY') | default(vault_homarr_api_key | default(''), true) }}"
 k3s_apps_homarr_board_name: home
-k3s_apps_homarr_board_columns: 12
+k3s_apps_homarr_board_columns: 16
 k3s_apps_homarr_board_dir: /opt/k3s/homarr
 k3s_apps_homarr_weather_location:
   name: Jeddah

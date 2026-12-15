@@ -7,18 +7,18 @@
 # ("main"); the app groups are titled boxes (dynamic sections) inside it with
 # their own grid. Positions are x/y (top-left cell), w/h in cells.
 #
-#   x: 0       3                 9        12
-#      +-------+--------+--------+--------+
-#   y0 | clock | Media server    | news   |
-#   y1 |       | (8 apps + room  |        |
-#   y2 | wea-  +--------+--------+        |
-#   y3 | ther  | Infra  | Monitor|        |
-#   y4 +-------+--------+--------+--------+
-#      | Servers & CI: Proxmox    | Grafana CPU    |
-#      | health (all VMs + LXCs)  +----------------+
-#      |                          | Grafana memory |
-#   y8 +--------------------------+----------------+
+#   x: 0   3                       11          16
+#      +---+------------------------+-----------+
+#   y0 |clk| Media server (8 apps)  |   news    |
+#   y2 |wea+-------------+----------+           |
+#      |   | Infra (5)   | Monit (3)|           |
+#   y4 +---+-------------+----------+-----------+
+#      | Servers & CI: Proxmox      | Grafana   |
+#      | health (all VMs + LXCs)    | CPU / mem |
+#   y8 +----------------------------+-----------+
 #
+# Every box holds ONE row of app tiles (w = number of apps): Homarr stretches
+# the tiles of a box that has a second row and hides that row.
 # Spare cells in the boxes are for the live tiles (downloads queue, Jellyfin
 # now playing...) once Homarr has integrations and mesh access.
 {% set lan = local_dns_lan_domain %}
@@ -28,7 +28,7 @@
 {% set icon = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/' %}
 {# group key, title (max 20 chars), x, y, w, h, apps: [name, link, icon, description] #}
 {% set groups = [
-  ['media', 'Media server', 3, 0, 6, 2, [
+  ['media', 'Media server', 3, 0, 8, 2, [
     ['Jellyfin',    'https://jellyfin.' ~ lan,    'jellyfin',    'Movies & TV'],
     ['Seerr',       'https://seerr.' ~ lan,       'seerr',       'Request movies & shows'],
     ['Tracearr',    'https://tracearr.' ~ lan,    'tracearr',    'Jellyfin playback stats'],
@@ -38,14 +38,14 @@
     ['Bazarr',      'https://bazarr.' ~ lan,      'bazarr',      'Subtitles'],
     ['qBittorrent', 'https://qbittorrent.' ~ lan, 'qbittorrent', 'Downloads'],
   ]],
-  ['infra', 'Infrastructure', 3, 2, 3, 2, [
+  ['infra', 'Infrastructure', 3, 2, 5, 2, [
     ['Proxmox',      'https://server.' ~ lan,  'proxmox',      'Hypervisor'],
     ['ArgoCD',       'https://argocd.' ~ lan,  'argo-cd',      'GitOps deployments'],
     ['AdGuard Home', 'https://adguard.' ~ lan, 'adguard-home', 'DNS & ad blocking'],
     ['Cloudflare',   'https://dash.cloudflare.com', 'cloudflare', 'Tunnel & DNS'],
     ['GitHub',       'https://github.com/Rami-hardware/ProxmoxInfra', 'github', 'This repo & CI'],
   ]],
-  ['monitoring', 'Monitoring', 6, 2, 3, 2, [
+  ['monitoring', 'Monitoring', 8, 2, 3, 2, [
     ['Grafana',      'https://grafana.' ~ lan,      'grafana',      'Dashboards & logs'],
     ['Prometheus',   'https://prometheus.' ~ lan,   'prometheus',   'Metrics (admin LAN only)'],
     ['Alertmanager', 'https://alertmanager.' ~ lan, 'alertmanager', 'Alerts (admin LAN only)'],
@@ -140,7 +140,7 @@ sections:
     parent: main
     x: 0
     y: 4
-    w: 12
+    w: 16
     h: 4
 
 items:
@@ -179,9 +179,9 @@ items:
   - key: news
     kind: rssFeed
     section: main
-    x: 9
+    x: 11
     y: 0
-    w: 3
+    w: 5
     h: 4
     options:
       feedUrls: {{ k3s_apps_homarr_news_feeds | to_json }}
@@ -200,7 +200,7 @@ items:
     section: servers
     x: 0
     y: 0
-    w: 6
+    w: 8
     h: 4
     options:
       defaultTab: cluster
@@ -217,9 +217,9 @@ items:
   - key: grafana-cpu
     kind: iframe
     section: servers
-    x: {{ 6 if pve else 0 }}
+    x: {{ 8 if pve else 0 }}
     y: 0
-    w: {{ 6 if pve else 12 }}
+    w: {{ 8 if pve else 16 }}
     h: 2
     options:
       embedUrl: "{{ grafana_panel }}2"
@@ -229,16 +229,16 @@ items:
   - key: grafana-memory
     kind: iframe
     section: servers
-    x: {{ 6 if pve else 0 }}
+    x: {{ 8 if pve else 0 }}
     y: 2
-    w: {{ 6 if pve else 12 }}
+    w: {{ 8 if pve else 16 }}
     h: 2
     options:
       embedUrl: "{{ grafana_panel }}3"
       allowScrolling: false
       allowFullScreen: true
 
-{# App tiles fill each box left to right, one row at a time. #}
+{# App tiles: one row per box, left to right. #}
 {% for g in groups %}
 {% for a in g[6] %}
   - key: "app-{{ a[0] | lower | regex_replace('[^a-z0-9]+', '-') }}"
