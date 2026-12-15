@@ -65,3 +65,27 @@ spec:
               - 192.168.0.0/16
               - 100.64.0.0/10
               - 169.254.0.0/16
+---
+# Exception to the rule above, for Homarr only: its Proxmox integration (the
+# VM / CI runner health tile on the home board) reads the Proxmox API with a
+# read-only PVEAuditor token (pve-exporter@pam!monitoring). Only that host
+# and port — Homarr still can't reach anything else on the LAN. NetworkPolicies
+# add up, so this widens egress for the Homarr pod alone.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homarr-egress-proxmox-api
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: homarr
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.250/32
+      ports:
+        - protocol: TCP
+          port: 8006

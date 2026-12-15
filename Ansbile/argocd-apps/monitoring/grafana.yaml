@@ -90,6 +90,11 @@ spec:
             # This turns off Grafana's own alert engine and its Alerting menu.
             - name: GF_UNIFIED_ALERTING_ENABLED
               value: "false"
+            # Lets the Homarr home board embed panels (iframes). Viewers still
+            # need a Grafana login; the cookie is sent because Homarr and
+            # Grafana are both on homelab.lan (same site).
+            - name: GF_SECURITY_ALLOW_EMBEDDING
+              value: "true"
             # Landing page: the provisioned overview (roles/grafana).
             - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
               value: "/opt/docker/grafana/provisioning/dashboards/overview.json"

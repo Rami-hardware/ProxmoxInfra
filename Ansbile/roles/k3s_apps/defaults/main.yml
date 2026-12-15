@@ -114,6 +114,17 @@ k3s_apps_homarr_weather_location:
   name: Jeddah
   latitude: 21.4858
   longitude: 39.1925
+# VM / CI runner health tile: Homarr's Proxmox integration, reusing the
+# read-only PVEAuditor token of prometheus-pve-exporter (CI secret
+# PVE_EXPORTER_TOKEN, user pve-exporter@pam, token "monitoring"). Without the
+# token the integration and the tile are left out of the board. Homarr's pod
+# may reach only this host:port (argocd-apps/media/networkpolicy.yaml) and
+# trusts the PVE cluster CA (the file roles/ci_runner installs on the runners).
+k3s_apps_homarr_pve_token: "{{ lookup('env', 'PVE_EXPORTER_TOKEN') | default('', true) }}"
+k3s_apps_homarr_pve_url: "https://{{ hostvars['host-node']['ansible_host'] }}:8006"
+k3s_apps_homarr_pve_ca: "{{ role_path }}/../ci_runner/files/pve-root-ca.crt"
+# Grafana panels embedded on the board (dashboard uid homelab-infra).
+k3s_apps_homarr_grafana_url: "https://grafana.{{ local_dns_lan_domain }}"
 k3s_apps_homarr_news_feeds:
   - https://feeds.bbci.co.uk/news/world/rss.xml
   - https://www.aljazeera.com/xml/rss/all.xml
