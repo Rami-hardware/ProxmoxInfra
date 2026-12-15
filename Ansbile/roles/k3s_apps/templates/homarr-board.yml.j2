@@ -13,9 +13,9 @@
 #   y2 |wea+-------------+----------+           |
 #      |   | Infra (5)   | Monit (3)|           |
 #   y4 +---+-------------+----------+-----------+
-#      | Servers & CI: Proxmox      | Grafana   |
-#      | health (all VMs + LXCs)    | CPU / mem |
-#   y8 +----------------------------+-----------+
+#      | Servers & CI: | Grafana    | Grafana   |
+#      | Proxmox health| memory     | CPU       |
+#   y7 +---------------+------------+-----------+
 #
 # Every box holds ONE row of app tiles (w = number of apps): Homarr stretches
 # the tiles of a box that has a second row and hides that row.
@@ -141,7 +141,7 @@ sections:
     x: 0
     y: 4
     w: 16
-    h: 4
+    h: 3
 
 items:
   - key: clock
@@ -200,8 +200,8 @@ items:
     section: servers
     x: 0
     y: 0
-    w: 8
-    h: 4
+    w: 4
+    h: 3
     options:
       defaultTab: cluster
       visibleClusterSections: [node, qemu, lxc, storage]
@@ -217,10 +217,10 @@ items:
   - key: grafana-cpu
     kind: iframe
     section: servers
-    x: {{ 8 if pve else 0 }}
+    x: {{ 10 if pve else 8 }}
     y: 0
-    w: {{ 8 if pve else 16 }}
-    h: 2
+    w: {{ 6 if pve else 8 }}
+    h: 3
     options:
       embedUrl: "{{ grafana_panel }}2"
       allowScrolling: false
@@ -229,10 +229,10 @@ items:
   - key: grafana-memory
     kind: iframe
     section: servers
-    x: {{ 8 if pve else 0 }}
-    y: 2
-    w: {{ 8 if pve else 16 }}
-    h: 2
+    x: {{ 4 if pve else 0 }}
+    y: 0
+    w: {{ 6 if pve else 8 }}
+    h: 3
     options:
       embedUrl: "{{ grafana_panel }}3"
       allowScrolling: false
