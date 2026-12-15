@@ -13,11 +13,18 @@
 #   y1 |       | (8 apps + room  |        |
 #   y2 | wea-  +--------+--------+        |
 #   y3 | ther  | Infra  | Monitor|        |
-#      +-------+--------+--------+--------+
+#   y4 +-------+--------+--------+--------+
+#      | Servers & CI: Proxmox    | Grafana CPU    |
+#      | health (all VMs + LXCs)  +----------------+
+#      |                          | Grafana memory |
+#   y8 +--------------------------+----------------+
 #
 # Spare cells in the boxes are for the live tiles (downloads queue, Jellyfin
 # now playing...) once Homarr has integrations and mesh access.
 {% set lan = local_dns_lan_domain %}
+{% set pve = k3s_apps_homarr_pve_token | length > 0 %}
+{# Grafana "Homelab — Nodes" panels, every node-exporter host (VMs + runners). #}
+{% set grafana_panel = k3s_apps_homarr_grafana_url ~ '/d-solo/homelab-infra/infra?orgId=1&var-node=$__all&from=now-6h&to=now&refresh=1m&theme=dark&panelId=' %}
 {% set icon = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/' %}
 {# group key, title (max 20 chars), x, y, w, h, apps: [name, link, icon, description] #}
 {% set groups = [
@@ -90,6 +97,20 @@ settings:
       box-shadow: 0 8px 24px rgba(20, 0, 30, 0.25);
     }
 
+{% if pve %}
+# Data sources for widgets. Secrets come from the environment (see
+# homarr_board.py); the PVE token is the read-only exporter token.
+integrations:
+  - name: Proxmox
+    kind: proxmox
+    url: "{{ k3s_apps_homarr_pve_url }}"
+    secrets:
+      - {kind: username, value: pve-exporter}
+      - {kind: realm, value: pam}
+      - {kind: tokenId, value: monitoring}
+      - {kind: apiKey, env: HOMARR_PVE_TOKEN}
+{% endif %}
+
 apps:
 {% for g in groups %}
 {% for a in g[6] %}
@@ -113,6 +134,14 @@ sections:
     w: {{ g[4] }}
     h: {{ g[5] }}
 {% endfor %}
+  - key: servers
+    kind: dynamic
+    title: "Servers & CI"
+    parent: main
+    x: 0
+    y: 4
+    w: 12
+    h: 4
 
 items:
   - key: clock
@@ -161,6 +190,53 @@ items:
       enableRtl: false
       hideDescription: false
       showPosterImage: true
+
+{% if pve %}
+  # Proxmox cluster view: the host, every VM and every CI runner LXC with
+  # CPU, memory, disk and uptime.
+  - key: proxmox-health
+    kind: healthMonitoring
+    integrations: [Proxmox]
+    section: servers
+    x: 0
+    y: 0
+    w: 6
+    h: 4
+    options:
+      defaultTab: cluster
+      visibleClusterSections: [node, qemu, lxc, storage]
+      cpu: true
+      memory: true
+      fileSystem: true
+      showUptime: true
+      fahrenheit: false
+      sectionIndicatorRequirement: all
+{% endif %}
+
+  # History from Grafana (loaded by the browser; needs a Grafana login).
+  - key: grafana-cpu
+    kind: iframe
+    section: servers
+    x: {{ 6 if pve else 0 }}
+    y: 0
+    w: {{ 6 if pve else 12 }}
+    h: 2
+    options:
+      embedUrl: "{{ grafana_panel }}2"
+      allowScrolling: false
+      allowFullScreen: true
+
+  - key: grafana-memory
+    kind: iframe
+    section: servers
+    x: {{ 6 if pve else 0 }}
+    y: 2
+    w: {{ 6 if pve else 12 }}
+    h: 2
+    options:
+      embedUrl: "{{ grafana_panel }}3"
+      allowScrolling: false
+      allowFullScreen: true
 
 {# App tiles fill each box left to right, one row at a time. #}
 {% for g in groups %}

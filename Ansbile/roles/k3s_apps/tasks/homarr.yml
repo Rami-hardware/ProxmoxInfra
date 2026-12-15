@@ -106,6 +106,35 @@
         group: root
         mode: '0750'
 
+    # Homarr trusts the PEM files in /appdata/trusted-certificates (its PVC);
+    # the Proxmox integration needs the PVE cluster CA there.
+    - name: Read the PVE CA Homarr currently trusts
+      ansible.builtin.command:
+        cmd: >-
+          k3s kubectl -n {{ k3s_apps_homarr_namespace }} exec deploy/homarr --
+          cat /appdata/trusted-certificates/pve-root-ca.crt
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+      register: k3s_apps_homarr_pve_ca_current
+      changed_when: false
+      failed_when: false
+      when: k3s_apps_homarr_pve_token | length > 0
+
+    - name: Install the PVE CA into Homarr's trusted certificates
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          printf '%s\n' "$PVE_CA" | k3s kubectl -n {{ k3s_apps_homarr_namespace }} exec -i deploy/homarr -- \
+            sh -c 'mkdir -p /appdata/trusted-certificates && cat > /appdata/trusted-certificates/pve-root-ca.crt'
+        executable: /bin/bash
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+        PVE_CA: "{{ lookup('ansible.builtin.file', k3s_apps_homarr_pve_ca) }}"
+      changed_when: true
+      when:
+        - k3s_apps_homarr_pve_token | length > 0
+        - k3s_apps_homarr_pve_ca_current.stdout | trim != lookup('ansible.builtin.file', k3s_apps_homarr_pve_ca) | trim
+
     - name: Render the Homarr board definition
       ansible.builtin.copy:
         content: "{{ lookup('ansible.builtin.template', 'homarr-board.yml.j2') | from_yaml | to_nice_json }}\n"
@@ -122,6 +151,9 @@
       environment:
         HOMARR_URL: "http://{{ hostvars[k3s_apps_homarr_node]['ansible_host'] }}:{{ k3s_apps_homarr_node_port }}"
         HOMARR_API_KEY: "{{ k3s_apps_homarr_api_key }}"
+        # Read by the script for the Proxmox integration's secret; never
+        # written to board.json.
+        HOMARR_PVE_TOKEN: "{{ k3s_apps_homarr_pve_token }}"
       register: k3s_apps_homarr_board
       changed_when: (k3s_apps_homarr_board.stdout | from_json).changed
 

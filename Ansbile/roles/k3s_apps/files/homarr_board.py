@@ -10,6 +10,13 @@ saved only when they differ from git (edits made in the UI are reverted),
 and settings / home-board changes are made only when needed. Prints one JSON
 line: {"changed": bool, "actions": [...]}.
 
+Integrations (data sources for widgets) are created by name; their secret
+values come from environment variables named in the definition ({"env":
+"VAR"}), so no secret is written to the definition file. An existing
+integration's secrets are never re-sent (they can't be read back to compare):
+to rotate one, delete the integration in Homarr and let the next run
+recreate it.
+
 Section and item IDs are derived from the board name and the keys in the
 definition, so they stay stable across runs. Apps that are not in the
 definition are left alone (they may be used by other boards).
@@ -28,7 +35,11 @@ ADVANCED_DEFAULTS = {"title": None, "customCssClasses": [], "borderColor": ""}
 actions = []
 
 
-def call(method, path, body=None):
+class ApiError(Exception):
+    pass
+
+
+def call(method, path, body=None, fatal=True):
     req = urllib.request.Request(
         URL + path, method=method,
         data=None if body is None else json.dumps(body).encode(),
@@ -37,7 +48,10 @@ def call(method, path, body=None):
         with urllib.request.urlopen(req, timeout=30) as resp:
             raw = resp.read()
     except urllib.error.HTTPError as err:
-        sys.exit(f"{method} {path} -> HTTP {err.code}: {err.read().decode()[:2000]}")
+        msg = f"{method} {path} -> HTTP {err.code}: {err.read().decode()[:2000]}"
+        if fatal:
+            sys.exit(msg)
+        raise ApiError(msg) from None
     return json.loads(raw) if raw else None
 
 
@@ -46,8 +60,8 @@ def trpc_query(proc, data):
     return call("GET", f"/api/trpc/{proc}?input={query}")["result"]["data"]["json"]
 
 
-def trpc_mutate(proc, data):
-    return call("POST", f"/api/trpc/{proc}", {"json": data})
+def trpc_mutate(proc, data, fatal=True):
+    return call("POST", f"/api/trpc/{proc}", {"json": data}, fatal=fatal)
 
 
 def wait_ready():
@@ -82,6 +96,45 @@ def upsert_apps(apps):
             if any(cur.get(k) != v for k, v in want.items()):
                 call("PATCH", f"/api/apps/{cur['id']}", want)
                 actions.append(f"app updated: {app['name']}")
+    return ids
+
+
+def upsert_integrations(integrations):
+    """Returns name -> id. An integration that can't be created (e.g. Homarr
+    can't reach the service yet) is skipped with a warning, and so are the
+    items that use it: the rest of the board still applies, and the next run
+    retries."""
+    existing = {i["name"]: i for i in trpc_query("integration.all", {})}
+    ids = {}
+    for spec in integrations:
+        cur = existing.get(spec["name"])
+        if cur is None:
+            secrets = []
+            for sec in spec.get("secrets", []):
+                value = os.environ.get(sec["env"], "") if "env" in sec else sec["value"]
+                if not value:
+                    sys.exit(f"integration {spec['name']}: secret {sec['kind']} is empty")
+                secrets.append({"kind": sec["kind"], "value": value})
+            try:
+                res = trpc_mutate("integration.create", {
+                    "name": spec["name"], "kind": spec["kind"], "url": spec["url"],
+                    "secrets": secrets, "attemptSearchEngineCreation": False}, fatal=False)
+            except ApiError as err:
+                actions.append(f"warning: integration {spec['name']} not created: {str(err)[:300]}")
+                continue
+            data = (res or {}).get("result", {}).get("data", {}).get("json") or {}
+            if isinstance(data, dict) and data.get("error"):
+                actions.append(f"warning: integration {spec['name']} not created, connection test "
+                               f"failed: {json.dumps(data['error'])[:300]}")
+                continue
+            cur = {i["name"]: i for i in trpc_query("integration.all", {})}[spec["name"]]
+            actions.append(f"integration created: {spec['name']}")
+        elif cur.get("url") != spec["url"]:
+            trpc_mutate("integration.update", {
+                "id": cur["id"], "name": spec["name"], "url": spec["url"], "appId": cur.get("appId"),
+                "secrets": [{"kind": sec["kind"], "value": None} for sec in spec.get("secrets", [])]})
+            actions.append(f"integration updated: {spec['name']}")
+        ids[spec["name"]] = cur["id"]
     return ids
 
 
@@ -143,9 +196,13 @@ def desired_sections(board_name, sections, layout_id):
     return out
 
 
-def desired_items(board_name, items, layout_id, app_ids):
+def desired_items(board_name, items, layout_id, app_ids, integration_ids):
     out = []
     for it in items:
+        missing = [name for name in it.get("integrations", []) if name not in integration_ids]
+        if missing:
+            actions.append(f"warning: item {it['key']} left out, integration missing: {', '.join(missing)}")
+            continue
         options = dict(it.get("options", {}))
         if "app" in it:
             options["appId"] = app_ids[it["app"]]
@@ -155,7 +212,7 @@ def desired_items(board_name, items, layout_id, app_ids):
             "id": stable_id(board_name, "i", it["key"]),
             "kind": it["kind"],
             "options": options,
-            "integrationIds": [],
+            "integrationIds": [integration_ids[name] for name in it.get("integrations", [])],
             "advancedOptions": dict(ADVANCED_DEFAULTS, **it.get("advanced", {})),
             "layouts": [{
                 "layoutId": layout_id,
@@ -197,6 +254,7 @@ def main():
     spec = json.load(open(sys.argv[1]))
     wait_ready()
     app_ids = upsert_apps(spec["apps"])
+    integration_ids = upsert_integrations(spec.get("integrations", []))
     board = ensure_board(spec["board"])
     name = spec["board"]["name"]
     if len(board["layouts"]) > 1:
@@ -204,7 +262,7 @@ def main():
     base = min(board["layouts"], key=lambda layout: layout["breakpoint"])
 
     sections = desired_sections(name, spec["sections"], base["id"])
-    items = desired_items(name, spec["items"], base["id"], app_ids)
+    items = desired_items(name, spec["items"], base["id"], app_ids, integration_ids)
     if normalize(sections, items) != normalize(board["sections"], board["items"]):
         trpc_mutate("board.saveBoard", {"id": board["id"], "sections": sections, "items": items})
         actions.append(f"board content saved ({len(sections)} sections, {len(items)} items)")
