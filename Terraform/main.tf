@@ -12,6 +12,8 @@ module "proxmox_vms" {
   cores          = each.value.cores
   memory         = each.value.memory
   balloon        = each.value.balloon
+  startup_order  = each.value.startup_order
+  startup_delay  = each.value.startup_up_delay
   hostpcis       = lookup(each.value, "hostpcis", [])
   disks          = lookup(each.value, "disks", [])
   ssh_public_key = var.ssh_public_key

@@ -9,6 +9,10 @@ variable "vms" {
     ciuser     = string
     cipassword = string
     hostpcis   = optional(list(string), []) # optional PCI passthrough
+    # Host boot order (Proxmox `startup`): lower starts first; shutdown is the
+    # reverse. null = no order (starts after every ordered guest).
+    startup_order    = optional(number)
+    startup_up_delay = optional(number, 0) # seconds before the next guest starts
     disks = optional(list(object({
       datastore_id = string # e.g., "local-lvm"
       interface    = string # e.g., "virtio0" or "scsi0"

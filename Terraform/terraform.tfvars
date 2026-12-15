@@ -1,13 +1,15 @@
 vms = {
   gateway = {
-    name       = "gateway-server"
-    vmid       = 505
-    ip         = "192.168.10.200/24"
-    cores      = 2 # cpu is ignore_changes: set live with `qm set <vmid> --cores` (+ reboot), mirrored here
-    memory     = 2048
-    ciuser     = "gateway"
-    cipassword = ""
-    hostpcis   = []
+    name             = "gateway-server"
+    vmid             = 505
+    ip               = "192.168.10.200/24"
+    cores            = 2 # cpu is ignore_changes: set live with `qm set <vmid> --cores` (+ reboot), mirrored here
+    memory           = 2048
+    ciuser           = "gateway"
+    cipassword       = ""
+    hostpcis         = []
+    startup_order    = 1 # DNS (AdGuard) first: everything else resolves through it
+    startup_up_delay = 30
     disks = [
       {
         datastore_id = "local-lvm"
@@ -22,14 +24,15 @@ vms = {
   }
 
   media = {
-    name       = "media-server"
-    vmid       = 911
-    ip         = "192.168.10.201/24"
-    cores      = 6
-    memory     = 7168 # was 10240; 7d peak use 5.4 GB. GPU passthrough pins all of it, so this frees 3 GB on the host
-    ciuser     = "media"
-    cipassword = ""
-    hostpcis   = ["0000:03:00.0", "0000:04:00.0"]
+    name          = "media-server"
+    vmid          = 911
+    ip            = "192.168.10.201/24"
+    cores         = 6
+    memory        = 7168 # was 10240; 7d peak use 5.4 GB. GPU passthrough pins all of it, so this frees 3 GB on the host
+    ciuser        = "media"
+    cipassword    = ""
+    hostpcis      = ["0000:03:00.0", "0000:04:00.0"]
+    startup_order = 4
     disks = [
       {
         datastore_id = "local-lvm"
@@ -44,14 +47,15 @@ vms = {
   }
 
   monitoring = {
-    name       = "monitoring-server"
-    vmid       = 511
-    ip         = "192.168.10.203/24"
-    cores      = 2 # cpu is ignore_changes: set live with `qm set <vmid> --cores` (+ reboot), mirrored here
-    memory     = 8192
-    ciuser     = "monitoring"
-    cipassword = ""
-    hostpcis   = []
+    name          = "monitoring-server"
+    vmid          = 511
+    ip            = "192.168.10.203/24"
+    cores         = 2 # cpu is ignore_changes: set live with `qm set <vmid> --cores` (+ reboot), mirrored here
+    memory        = 8192
+    ciuser        = "monitoring"
+    cipassword    = ""
+    hostpcis      = []
+    startup_order = 3
     disks = [
       {
         datastore_id = "local-lvm"
@@ -67,14 +71,16 @@ vms = {
 
 
   github = {
-    name       = "git-k3s-server"
-    vmid       = 115
-    ip         = "192.168.10.204/24"
-    cores      = 3
-    memory     = 7168
-    ciuser     = "github"
-    cipassword = ""
-    hostpcis   = []
+    name             = "git-k3s-server"
+    vmid             = 115
+    ip               = "192.168.10.204/24"
+    cores            = 3
+    memory           = 7168
+    ciuser           = "github"
+    cipassword       = ""
+    hostpcis         = []
+    startup_order    = 2 # k3s control plane before the agents; 60 s for the API to come up
+    startup_up_delay = 60
     disks = [
       {
         datastore_id = "local-lvm"

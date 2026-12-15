@@ -429,7 +429,6 @@ prometheus_scrape_jobs:
     targets:
       - "https://jellyfin.darkestserver.com"
       - "https://seerr.darkestserver.com"
-      - "https://adguard.darkestserver.com"
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

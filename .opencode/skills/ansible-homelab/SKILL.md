@@ -5,7 +5,7 @@ description: Use when editing anything under Ansbile/ (roles, playbooks, invento
 
 ## Ansible (`Ansbile/`)
 
-- Inventory: `inventory.ini` (groups = `gateway-vm`, `media-vm`, `monitoring-vm`, `git-k3s-server-vm`, `host-node`). Group names must match `group_vars/<group>.yml` filenames.
+- Inventory: `inventory.ini` (groups = `gateway-vm`, `media-vm`, `monitoring-vm`, `git-k3s-server-vm`, `host-node`, `ci-runner-lxc`). Group names must match `group_vars/<group>.yml` filenames.
 - Playbooks: one per host (`gateway-server.yml`, `media-server.yml`, `monitoring-server.yml`, `git-k3s-server.yml`, `ci-runners.yml`, `host-node.yml` — the last is the Proxmox host itself, managed narrowly: SSH keys, chrony NTP sources, node/zfs/pve exporters).
 - 19 roles under `Ansbile/roles/`. In CI all host playbooks run in parallel (see CI/CD).
 - Terraform runs in CI only when its files changed (`changes` flags `terraform` for `Terraform/` and `cloudflare` for `Terraform/cloudflare/`): fmt/validate in Testing, VM plan + destroy guard (applied on main after approval) and Cloudflare plan/apply/tunnel token in Deploy. Schedule and manual full runs do all of it. The gateway `--check --diff` dry run only runs on `development` (staging's real deploy is the test), limited to the changed gateway roles. Ansible runs with `ANSIBLE_PIPELINING=True`.
