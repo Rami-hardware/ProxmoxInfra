@@ -91,6 +91,11 @@ settings:
       background-clip: text;
       color: transparent !important;
     }
+    /* Homarr RSS bug: for some WordPress feeds (Deadline, Variety) the
+       parser glues the post's comment-feed link into the image URL, so the
+       browser shows broken alt text. Real image URLs never contain /feed/. */
+    .rssFeed-wrapper img[src*="/feed/"],
+    .rssFeed-wrapper img[src*="%2Ffeed%2F"] { display: none; }
     .grid-stack-item-content {
       backdrop-filter: blur(16px) saturate(140%);
       border: 1px solid rgba(255, 255, 255, 0.10) !important;
