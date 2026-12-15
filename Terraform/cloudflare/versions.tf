@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6.0"
+  required_version = ">= 1.17.2, < 2.0.0" # same as CI
 
   required_providers {
     cloudflare = {
