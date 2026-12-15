@@ -78,6 +78,18 @@ variable "ssh_key_path" {
   default     = "/home/ubuntu/.ssh/id_rsa.pub"
   description = "Path to the SSH public key for cloud-init access"
 }
+variable "startup_order" {
+  type        = number
+  default     = null
+  description = "Proxmox startup order (lower boots first, shutdown is reversed). null = unordered."
+}
+
+variable "startup_delay" {
+  type        = number
+  default     = 0
+  description = "Seconds Proxmox waits after starting this VM before starting the next one."
+}
+
 variable "hostpcis" {
   type    = list(string)
   default = []

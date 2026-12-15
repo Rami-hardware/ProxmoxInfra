@@ -2,6 +2,18 @@ resource "proxmox_virtual_environment_vm" "vm" {
   name      = var.name
   node_name = var.target_node
   vm_id     = var.vmid
+  # Managed (not ignore_changes): after a host reboot the guests must come back
+  # by themselves, in dependency order — DNS, then the k3s control plane, then
+  # the agents — instead of all at once.
+  on_boot = true
+
+  dynamic "startup" {
+    for_each = var.startup_order == null ? [] : [var.startup_order]
+    content {
+      order    = startup.value
+      up_delay = var.startup_delay
+    }
+  }
   clone {
     vm_id     = var.clone_vm_id
     node_name = var.target_node # node where the template lives
@@ -67,7 +79,6 @@ resource "proxmox_virtual_environment_vm" "vm" {
       hostpci,
       cpu,
       migrate,
-      on_boot,
       reboot,
       stop_on_destroy,
       timeout_clone,
