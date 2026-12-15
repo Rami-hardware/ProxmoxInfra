@@ -3,40 +3,46 @@
 # (tasks/homarr.yml) through Homarr's API: anything changed in the Homarr UI
 # is reverted on the next homarr run. Edit here, push, let CI apply it.
 #
-# Grid: {{ k3s_apps_homarr_board_columns }} columns, one section. Positions are
-# x/y (top-left cell) and w/h in cells.
+# Grid: {{ k3s_apps_homarr_board_columns }} columns. One top-level section
+# ("main"); the app groups are titled boxes (dynamic sections) inside it with
+# their own grid. Positions are x/y (top-left cell), w/h in cells.
 #
-#   x: 0         4         8        12
-#      +---------+---------+---------+
-#   y0 | weather | clock   | news    |
-#   y2 | media   | infra   |         |
-#      | apps    | apps    |         |
-#   y4 +---------+---------+---------+
+#   x: 0       3                 9        12
+#      +-------+--------+--------+--------+
+#   y0 | clock | Media server    | news   |
+#   y1 |       | (8 apps + room  |        |
+#   y2 | wea-  +--------+--------+        |
+#   y3 | ther  | Infra  | Monitor|        |
+#      +-------+--------+--------+--------+
 #
-# Live tiles (Jellyfin now playing, system health, downloads...) need Homarr
-# integrations and mesh access first; add them below y4 when that lands.
+# Spare cells in the boxes are for the live tiles (downloads queue, Jellyfin
+# now playing...) once Homarr has integrations and mesh access.
 {% set lan = local_dns_lan_domain %}
 {% set icon = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/' %}
-{# name, link, icon, description — order = tile order (4 per row) #}
-{% set media_apps = [
-  ['Jellyfin',    'https://jellyfin.' ~ lan,    'jellyfin',    'Movies & TV'],
-  ['Seerr',       'https://seerr.' ~ lan,       'seerr',       'Request movies & shows'],
-  ['Tracearr',    'https://tracearr.' ~ lan,    'tracearr',    'Jellyfin playback stats'],
-  ['Sonarr',      'https://sonarr.' ~ lan,      'sonarr',      'TV shows'],
-  ['Radarr',      'https://radarr.' ~ lan,      'radarr',      'Movies'],
-  ['Prowlarr',    'https://prowlarr.' ~ lan,    'prowlarr',    'Indexers'],
-  ['Bazarr',      'https://bazarr.' ~ lan,      'bazarr',      'Subtitles'],
-  ['qBittorrent', 'https://qbittorrent.' ~ lan, 'qbittorrent', 'Downloads'],
-] %}
-{% set infra_apps = [
-  ['Proxmox',      'https://server.' ~ lan,       'proxmox',      'Hypervisor'],
-  ['ArgoCD',       'https://argocd.' ~ lan,       'argo-cd',      'GitOps deployments'],
-  ['AdGuard Home', 'https://adguard.' ~ lan,      'adguard-home', 'DNS & ad blocking'],
-  ['Grafana',      'https://grafana.' ~ lan,      'grafana',      'Dashboards & logs'],
-  ['Prometheus',   'https://prometheus.' ~ lan,   'prometheus',   'Metrics (admin LAN only)'],
-  ['Alertmanager', 'https://alertmanager.' ~ lan, 'alertmanager', 'Alerts (admin LAN only)'],
-  ['GitHub',       'https://github.com/Rami-hardware/ProxmoxInfra', 'github', 'This repo & CI'],
-  ['Cloudflare',   'https://dash.cloudflare.com', 'cloudflare',   'Tunnel & DNS'],
+{# group key, title (max 20 chars), x, y, w, h, apps: [name, link, icon, description] #}
+{% set groups = [
+  ['media', 'Media server', 3, 0, 6, 2, [
+    ['Jellyfin',    'https://jellyfin.' ~ lan,    'jellyfin',    'Movies & TV'],
+    ['Seerr',       'https://seerr.' ~ lan,       'seerr',       'Request movies & shows'],
+    ['Tracearr',    'https://tracearr.' ~ lan,    'tracearr',    'Jellyfin playback stats'],
+    ['Sonarr',      'https://sonarr.' ~ lan,      'sonarr',      'TV shows'],
+    ['Radarr',      'https://radarr.' ~ lan,      'radarr',      'Movies'],
+    ['Prowlarr',    'https://prowlarr.' ~ lan,    'prowlarr',    'Indexers'],
+    ['Bazarr',      'https://bazarr.' ~ lan,      'bazarr',      'Subtitles'],
+    ['qBittorrent', 'https://qbittorrent.' ~ lan, 'qbittorrent', 'Downloads'],
+  ]],
+  ['infra', 'Infrastructure', 3, 2, 3, 2, [
+    ['Proxmox',      'https://server.' ~ lan,  'proxmox',      'Hypervisor'],
+    ['ArgoCD',       'https://argocd.' ~ lan,  'argo-cd',      'GitOps deployments'],
+    ['AdGuard Home', 'https://adguard.' ~ lan, 'adguard-home', 'DNS & ad blocking'],
+    ['Cloudflare',   'https://dash.cloudflare.com', 'cloudflare', 'Tunnel & DNS'],
+    ['GitHub',       'https://github.com/Rami-hardware/ProxmoxInfra', 'github', 'This repo & CI'],
+  ]],
+  ['monitoring', 'Monitoring', 6, 2, 3, 2, [
+    ['Grafana',      'https://grafana.' ~ lan,      'grafana',      'Dashboards & logs'],
+    ['Prometheus',   'https://prometheus.' ~ lan,   'prometheus',   'Metrics (admin LAN only)'],
+    ['Alertmanager', 'https://alertmanager.' ~ lan, 'alertmanager', 'Alerts (admin LAN only)'],
+  ]],
 ] %}
 
 board:
@@ -48,33 +54,90 @@ board:
 settings:
   pageTitle: Homelab
   metaTitle: Homelab
-  primaryColor: "#40c057"
-  secondaryColor: "#2f9e44"
-  opacity: 90
-  itemRadius: lg
+  primaryColor: "#ff6b3d"
+  secondaryColor: "#e64980"
+  # Card background opacity (%); low = see-through glass over the gradient.
+  opacity: 35
+  itemRadius: md
   # Pings from the Homarr pod can't reach the apps yet (mesh policy), so
   # status dots would all be red. Turn on with the live-tiles work.
   disableStatus: true
+  # Sunset gradient behind the board, frosted cards, warm title. Items are
+  # Mantine cards with class grid-stack-item-content (+ "<kind>-wrapper").
+  customCss: |
+    html, body {
+      background:
+        radial-gradient(ellipse 70% 55% at 45% 55%, rgba(255, 120, 70, 0.55), transparent 70%),
+        radial-gradient(ellipse 60% 50% at 85% 10%, rgba(230, 73, 128, 0.45), transparent 70%),
+        linear-gradient(170deg, #4a1538 0%, #8c2a52 38%, #6a2a6f 72%, #2c1650 100%) fixed !important;
+      min-height: 100%;
+    }
+    .mantine-AppShell-root, .mantine-AppShell-main { background: transparent !important; }
+    .mantine-AppShell-header {
+      background: rgba(30, 10, 35, 0.35) !important;
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    .mantine-AppShell-header .mantine-Title-root {
+      background: linear-gradient(90deg, #ff6b3d, #e64980);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent !important;
+    }
+    .grid-stack-item-content {
+      backdrop-filter: blur(16px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
+      box-shadow: 0 8px 24px rgba(20, 0, 30, 0.25);
+    }
 
 apps:
-{% for a in media_apps + infra_apps %}
+{% for g in groups %}
+{% for a in g[6] %}
   - name: "{{ a[0] }}"
     href: "{{ a[1] }}"
     iconUrl: "{{ icon }}{{ a[2] }}.svg"
     description: "{{ a[3] }}"
     pingUrl: null
 {% endfor %}
+{% endfor %}
 
 sections:
   - {key: main, kind: empty, y: 0}
+{% for g in groups %}
+  - key: "{{ g[0] }}"
+    kind: dynamic
+    title: "{{ g[1] }}"
+    parent: main
+    x: {{ g[2] }}
+    y: {{ g[3] }}
+    w: {{ g[4] }}
+    h: {{ g[5] }}
+{% endfor %}
 
 items:
+  - key: clock
+    kind: clock
+    section: main
+    x: 0
+    y: 0
+    w: 3
+    h: 2
+    options:
+      customTitleToggle: true
+      customTitle: "{{ k3s_apps_homarr_weather_location.name }}"
+      is24HourFormat: true
+      showSeconds: false
+      showDate: true
+      dateFormat: "dddd, D MMMM"
+      useCustomTimezone: true
+      timezone: "{{ k3s_apps_homarr_timezone }}"
+
   - key: weather
     kind: weather
     section: main
     x: 0
-    y: 0
-    w: 4
+    y: 2
+    w: 3
     h: 2
     options:
       location: {{ k3s_apps_homarr_weather_location | to_json }}
@@ -82,30 +145,14 @@ items:
       hasForecast: true
       forecastDayCount: 5
       isFormatFahrenheit: false
-      dateFormat: "dddd, MMMM D"
-
-  - key: clock
-    kind: clock
-    section: main
-    x: 4
-    y: 0
-    w: 4
-    h: 2
-    options:
-      is24HourFormat: true
-      showSeconds: false
-      showDate: true
-      dateFormat: "dddd, MMMM D"
-      useCustomTimezone: true
-      timezone: "{{ k3s_apps_homarr_timezone }}"
-      customTitleToggle: false
+      dateFormat: "dddd, D MMMM"
 
   - key: news
     kind: rssFeed
     section: main
-    x: 8
+    x: 9
     y: 0
-    w: 4
+    w: 3
     h: 4
     options:
       feedUrls: {{ k3s_apps_homarr_news_feeds | to_json }}
@@ -115,14 +162,15 @@ items:
       hideDescription: false
       showPosterImage: true
 
-{% for group, apps, x0 in [['media', media_apps, 0], ['infra', infra_apps, 4]] %}
-{% for a in apps %}
+{# App tiles fill each box left to right, one row at a time. #}
+{% for g in groups %}
+{% for a in g[6] %}
   - key: "app-{{ a[0] | lower | regex_replace('[^a-z0-9]+', '-') }}"
     kind: app
     app: "{{ a[0] }}"
-    section: main
-    x: {{ x0 + loop.index0 % 4 }}
-    y: {{ 2 + loop.index0 // 4 }}
+    section: "{{ g[0] }}"
+    x: {{ loop.index0 % g[4] }}
+    y: {{ loop.index0 // g[4] }}
     w: 1
     h: 1
     options:

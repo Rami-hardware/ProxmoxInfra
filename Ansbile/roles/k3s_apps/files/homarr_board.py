@@ -117,11 +117,26 @@ def stable_id(board_name, kind, key):
     return f"{board_name}-{kind}-{key}"[:64]
 
 
-def desired_sections(board_name, sections):
+def desired_sections(board_name, sections, layout_id):
+    """empty/category sections stack vertically (y); a dynamic section is a
+    titled box placed inside another section's grid (parent, x, y, w, h)."""
     out = []
     for sec in sections:
-        item = {"id": stable_id(board_name, "s", sec["key"]), "kind": sec["kind"],
-                "yOffset": sec["y"], "xOffset": 0}
+        sid = stable_id(board_name, "s", sec["key"])
+        if sec["kind"] == "dynamic":
+            out.append({
+                "id": sid, "kind": "dynamic",
+                "options": {"title": sec.get("title", ""), "customCssClasses": [],
+                            "borderColor": sec.get("borderColor", "")},
+                "layouts": [{
+                    "layoutId": layout_id,
+                    "parentSectionId": stable_id(board_name, "s", sec["parent"]),
+                    "xOffset": sec["x"], "yOffset": sec["y"],
+                    "width": sec["w"], "height": sec["h"],
+                }],
+            })
+            continue
+        item = {"id": sid, "kind": sec["kind"], "yOffset": sec["y"], "xOffset": 0}
         if sec["kind"] == "category":
             item.update(name=sec["name"], collapsed=sec.get("collapsed", False))
         out.append(item)
@@ -154,10 +169,17 @@ def desired_items(board_name, items, layout_id, app_ids):
 
 def normalize(sections, items):
     """Comparable form of a board's content (key order and extra fields ignored)."""
-    sec = sorted(
-        (json.dumps({k: s.get(k) for k in ("id", "kind", "yOffset", "xOffset", "name", "collapsed")
-                     if k in s or s["kind"] == "category"}, sort_keys=True)
-         for s in sections))
+    def norm_section(sec):
+        if sec["kind"] == "dynamic":
+            return {"id": sec["id"], "kind": "dynamic", "options": sec.get("options", {}),
+                    "layouts": sorted(
+                        ({k: lay[k] for k in ("layoutId", "parentSectionId", "xOffset", "yOffset",
+                                              "width", "height")} for lay in sec.get("layouts", [])),
+                        key=lambda lay: lay["layoutId"])}
+        return {k: sec.get(k) for k in ("id", "kind", "yOffset", "xOffset", "name", "collapsed")
+                if k in sec or sec["kind"] == "category"}
+
+    sec = sorted(json.dumps(norm_section(s), sort_keys=True) for s in sections)
     itm = sorted(
         json.dumps({
             "id": i["id"], "kind": i["kind"], "options": i["options"],
@@ -181,7 +203,7 @@ def main():
         actions.append("warning: board has extra layouts; only the base layout is managed")
     base = min(board["layouts"], key=lambda layout: layout["breakpoint"])
 
-    sections = desired_sections(name, spec["sections"])
+    sections = desired_sections(name, spec["sections"], base["id"])
     items = desired_items(name, spec["items"], base["id"], app_ids)
     if normalize(sections, items) != normalize(board["sections"], board["items"]):
         trpc_mutate("board.saveBoard", {"id": board["id"], "sections": sections, "items": items})
