@@ -101,6 +101,23 @@ k3s_apps_homarr_storage_size: 1Gi
 # Holds db-encryption-key, generated on the node on first run. Never in git.
 k3s_apps_homarr_encryption_secret: homarr-db-encryption
 
+# Home board as code: templates/homarr-board.yml.j2, applied by
+# files/homarr_board.py through Homarr's API (reverts UI edits). Needs an
+# API key (Homarr → Tools → API) in the vault as vault_homarr_api_key; while
+# it is missing the board step is skipped with a warning.
+k3s_apps_homarr_api_key: "{{ vault_homarr_api_key | default('') }}"
+k3s_apps_homarr_board_name: home
+k3s_apps_homarr_board_columns: 12
+k3s_apps_homarr_board_dir: /opt/k3s/homarr
+k3s_apps_homarr_weather_location:
+  name: Riyadh
+  latitude: 24.6877
+  longitude: 46.7219
+k3s_apps_homarr_news_feeds:
+  - https://feeds.bbci.co.uk/news/world/rss.xml
+  - https://www.aljazeera.com/xml/rss/all.xml
+  - https://hnrss.org/frontpage
+
 # ── Intel GPU device plugin ───────────────────────────────────────────────────
 # Hands the media node's Arc GPU (i915) to pods as the resource
 # gpu.intel.com/i915, so Jellyfin, Bazarr and intel-gpu-exporter get

@@ -74,3 +74,57 @@
     HELM_REPOSITORY_CONFIG: /etc/helm/repositories.yaml
     HELM_REPOSITORY_CACHE: /etc/helm/cache
     HELM_PLUGINS: "{{ k3s_apps_helm_plugins_dir }}"
+
+# ── Home board (dashboard as code) ───────────────────────────────────────────
+# templates/homarr-board.yml.j2 is the board; files/homarr_board.py applies it
+# through Homarr's API, over the NodePort (plain HTTP on the LAN, no CA needed).
+# The script saves only what differs from git and prints what it did.
+- name: Warn that the Homarr board is not managed without an API key
+  ansible.builtin.debug:
+    msg: >-
+      vault_homarr_api_key is not set, so the Homarr board was not applied.
+      Create a key in Homarr (Tools → API) and add it to group_vars/all/vault.yml.
+  when: k3s_apps_homarr_api_key | length == 0
+
+- name: Apply the Homarr home board
+  when: k3s_apps_homarr_api_key | length > 0
+  block:
+    - name: Ensure Homarr board directory exists
+      ansible.builtin.file:
+        path: "{{ k3s_apps_homarr_board_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0750'
+
+    - name: Install the Homarr board apply script
+      ansible.builtin.copy:
+        src: homarr_board.py
+        dest: "{{ k3s_apps_homarr_board_dir }}/homarr_board.py"
+        owner: root
+        group: root
+        mode: '0750'
+
+    - name: Render the Homarr board definition
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.template', 'homarr-board.yml.j2') | from_yaml | to_nice_json }}\n"
+        dest: "{{ k3s_apps_homarr_board_dir }}/board.json"
+        owner: root
+        group: root
+        mode: '0640'
+
+    - name: Apply the Homarr board through its API
+      ansible.builtin.command:
+        cmd: >-
+          python3 {{ k3s_apps_homarr_board_dir }}/homarr_board.py
+          {{ k3s_apps_homarr_board_dir }}/board.json
+      environment:
+        HOMARR_URL: "http://{{ hostvars[k3s_apps_homarr_node]['ansible_host'] }}:{{ k3s_apps_homarr_node_port }}"
+        HOMARR_API_KEY: "{{ k3s_apps_homarr_api_key }}"
+      register: k3s_apps_homarr_board
+      changed_when: (k3s_apps_homarr_board.stdout | from_json).changed
+
+    - name: Show what changed on the Homarr board
+      ansible.builtin.debug:
+        msg: "{{ (k3s_apps_homarr_board.stdout | from_json).actions }}"
+      when: (k3s_apps_homarr_board.stdout | from_json).actions | length > 0
