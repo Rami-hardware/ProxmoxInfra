@@ -125,10 +125,13 @@ k3s_apps_homarr_pve_url: "https://{{ hostvars['host-node']['ansible_host'] }}:80
 k3s_apps_homarr_pve_ca: "{{ role_path }}/../ci_runner/files/pve-root-ca.crt"
 # Grafana panels embedded on the board (dashboard uid homelab-infra).
 k3s_apps_homarr_grafana_url: "https://grafana.{{ local_dns_lan_domain }}"
+# Movie & TV news and releases (all checked reachable from the Homarr pod).
 k3s_apps_homarr_news_feeds:
-  - https://feeds.bbci.co.uk/news/world/rss.xml
-  - https://www.aljazeera.com/xml/rss/all.xml
-  - https://hnrss.org/frontpage
+  - https://deadline.com/feed/               # industry news, castings, renewals
+  - https://variety.com/feed/                # film & TV news, box office
+  - https://tvline.com/feed/                 # TV premieres, renewals, cancellations
+  - https://collider.com/feed/               # trailers, release dates
+  - https://www.whats-on-netflix.com/feed/   # what's coming to / leaving streaming
 
 # ── Intel GPU device plugin ───────────────────────────────────────────────────
 # Hands the media node's Arc GPU (i915) to pods as the resource
