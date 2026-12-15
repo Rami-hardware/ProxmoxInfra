@@ -37,12 +37,8 @@ nginx_services:
     port: 5055
     namespace: media
 
-  - name: adguard
-    ip: 192.168.10.200
-    port: 8081
-    namespace: network
-    k8s_service: adguard-home
-
+# Admin UIs (AdGuard etc.) never go in nginx_services: it is published to the
+# internet through the Cloudflare Tunnel. They live in nginx_services_local.
 nginx_services_local:
   - name: jellyfin
     namespace: media

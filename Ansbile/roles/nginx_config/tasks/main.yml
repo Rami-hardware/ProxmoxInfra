@@ -101,6 +101,28 @@
   changed_when: "'deleted' in nginx_config_ext_cleanup.stdout"
   delegate_to: git-k3s-server
 
+# Public (<name>-public) Ingresses whose entry was removed from nginx_services
+# — apply never prunes, so without this a dropped route keeps serving on its
+# *.darkestserver.com host. Runs after the apply.
+- name: Remove public Ingresses no longer listed in nginx_services
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      keep=" {{ nginx_services | map(attribute='name') | map('regex_replace', '$', '-public') | join(' ') }} "
+      k3s kubectl get ingress -A --no-headers \
+        -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name \
+        | awk '$2 ~ /-public$/' \
+        | while read -r ns name; do
+            case "$keep" in
+              *" $name "*) ;;
+              *) k3s kubectl delete ingress "$name" -n "$ns" ;;
+            esac
+          done
+    executable: /bin/bash
+  register: nginx_config_public_prune
+  changed_when: "'deleted' in nginx_config_public_prune.stdout"
+  delegate_to: git-k3s-server
+
 # ── Publish CA cert to a world-readable path for easy scp/curl ───────────────
 # Unused TLS leftovers: no ingress references these. Every ingress gets its
 # own cert-manager certificate (homelab-ca-issuer, or the Let's Encrypt

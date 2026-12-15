@@ -35,6 +35,5 @@ local_dns_lan_names:
 # Keep in sync with nginx_services in group_vars/gateway-vm.yml.
 local_dns_public_domain: darkestserver.com
 local_dns_public_names:
-  - adguard
   - jellyfin
   - seerr

@@ -9,5 +9,5 @@ metadata:
 # removed: with hostNetwork it fought the systemd service for :53/:8081
 # and sat in CrashLoopBackOff, and its Service claimed externalIP
 # 192.168.10.200:8081, so kube-proxy blackholed the systemd UI's port
-# (ingress 502). The UI ingresses (adguard / adguard-public) point at the
+# (ingress 502). The LAN-only UI ingress (adguard) points at the
 # adguard-ext / adguard-home-ext Endpoints services -> 192.168.10.200:8081.

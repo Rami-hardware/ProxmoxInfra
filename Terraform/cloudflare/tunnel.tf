@@ -6,7 +6,15 @@
 locals {
   # Public names served through the tunnel (same list as
   # local_dns_public_names in Ansbile/group_vars/all/local_dns.yml).
-  tunnel_hostnames = ["jellyfin", "seerr", "adguard"]
+  # Admin UIs (AdGuard included) are never published here: LAN only.
+  tunnel_hostnames = ["jellyfin", "seerr"]
+
+  # CNAMEs to the tunnel. adguard published the AdGuard admin UI with no access
+  # control; it is off the tunnel (the name now hits the 404 catch-all) but its
+  # record stays until deleted by hand, because CI refuses destroys. To finish:
+  # drop "adguard" here and its import block below, then on a runner
+  #   terraform apply -target='cloudflare_dns_record.tunnel["adguard"]'
+  dns_hostnames = concat(local.tunnel_hostnames, ["adguard"])
 
   # ingress-nginx (hostNetwork on git + monitoring) behind its ClusterIP.
   # The Let's Encrypt wildcard is its default certificate, so TLS to the
@@ -59,7 +67,7 @@ output "tunnel_token" {
 # Public names point at the tunnel. These CNAMEs existed before Terraform
 # (pointing at the apex A record kept by the old DDNS script); imported once.
 resource "cloudflare_dns_record" "tunnel" {
-  for_each = toset(local.tunnel_hostnames)
+  for_each = toset(local.dns_hostnames)
 
   zone_id = data.cloudflare_zone.this.id
   name    = "${each.key}.${var.zone_name}"
