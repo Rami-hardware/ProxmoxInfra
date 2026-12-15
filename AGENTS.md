@@ -10,6 +10,23 @@ Guidance for AI coding agents working in this repo.
 
 Homelab infra: Proxmox VMs provisioned with Terraform, configured with Ansible, apps deployed via GitOps (ArgoCD + Image Updater) on K3s. Branches `main` / `staging` / `development` share one inventory — the real hosts. `development` never deploys, `staging` is the canary, `main` is production and needs approval.
 
+## Repo Map
+
+| Path | What it is |
+| :--- | :--- |
+| `Terraform/` | Proxmox VMs (`modules/proxmox_vm`) + runner LXCs (`modules/proxmox_lxc`) from `terraform.tfvars`; state committed in git |
+| `Terraform/cloudflare/` | Separate root module (Cloudflare Tunnel/DNS), state in a k8s Secret |
+| `Ansbile/*.yml` | One playbook per host; `inventory.ini`, `group_vars/<group>.yml`, `group_vars/all/vault.yml` (encrypted) |
+| `Ansbile/roles/` | 19 roles; `k3s_apps` = all cluster infra Helm releases, one `tasks/<part>.yml` per component |
+| `Ansbile/apps/alert-forwarder/` | Own app (image built by `build-image.yml`, Helm chart deployed by `k3s_apps`) |
+| `Ansbile/argocd-apps/` | GitOps manifests per namespace (`media`, `monitoring`, `network`) + `*-app.yaml` Application CRs |
+| `.github/` | Workflows (entry `main.yml`), composite actions, helper scripts, pinned `ssh_known_hosts` |
+| `tools/alertops-mcp/` | Python MCP server for alert investigation/remediation (used by `.claude/agents/alert-fixer.md`) |
+| `docs/` | `rebuild.md` (DR), `runbooks/` (one per alert area), incident template |
+| `.opencode/skills/` | Area skills (symlinked into `.claude/skills/`) |
+
+Untracked files at the repo root (`clean_subs.py`, `spider-man/`, `*.srt`, `Modelfile`, `docs/superpowers/`, tfstate backups) are owner scratch — not infra, never stage them.
+
 ## Load-Bearing Quirks — DO NOT "FIX"
 
 - `Ansbile/` is misspelled on purpose — referenced by workflows, ArgoCD Application CRs, and `.ansible-lint`. Never rename.
