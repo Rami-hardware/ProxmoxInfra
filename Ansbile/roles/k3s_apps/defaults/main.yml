@@ -111,9 +111,9 @@ k3s_apps_homarr_board_name: home
 k3s_apps_homarr_board_columns: 12
 k3s_apps_homarr_board_dir: /opt/k3s/homarr
 k3s_apps_homarr_weather_location:
-  name: Riyadh
-  latitude: 24.6877
-  longitude: 46.7219
+  name: Jeddah
+  latitude: 21.4858
+  longitude: 39.1925
 k3s_apps_homarr_news_feeds:
   - https://feeds.bbci.co.uk/news/world/rss.xml
   - https://www.aljazeera.com/xml/rss/all.xml
