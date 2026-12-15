@@ -59,8 +59,8 @@ board:
   home: true     # global home board, desktop and mobile
 
 settings:
-  pageTitle: Homelab
-  metaTitle: Homelab
+  pageTitle: "Rami's Homelab"   # header text
+  metaTitle: "Rami's Homelab"   # browser tab
   primaryColor: "#ff6b3d"
   secondaryColor: "#e64980"
   # Card background opacity (%); low = see-through glass over the gradient.
@@ -154,7 +154,7 @@ items:
     options:
       customTitleToggle: true
       customTitle: "{{ k3s_apps_homarr_weather_location.name }}"
-      is24HourFormat: true
+      is24HourFormat: false   # 12-hour clock (AM/PM)
       showSeconds: false
       showDate: true
       dateFormat: "dddd, D MMMM"
