@@ -103,9 +103,10 @@ k3s_apps_homarr_encryption_secret: homarr-db-encryption
 
 # Home board as code: templates/homarr-board.yml.j2, applied by
 # files/homarr_board.py through Homarr's API (reverts UI edits). Needs an
-# API key (Homarr → Tools → API) in the vault as vault_homarr_api_key; while
-# it is missing the board step is skipped with a warning.
-k3s_apps_homarr_api_key: "{{ vault_homarr_api_key | default('') }}"
+# API key (Homarr → Tools → API): repo secret VAULT_HOMARR_API_KEY, which CI
+# passes as HOMARR_API_KEY (vault_homarr_api_key is the fallback for a run by
+# hand). While neither is set the board step is skipped with a warning.
+k3s_apps_homarr_api_key: "{{ lookup('env', 'HOMARR_API_KEY') | default(vault_homarr_api_key | default(''), true) }}"
 k3s_apps_homarr_board_name: home
 k3s_apps_homarr_board_columns: 12
 k3s_apps_homarr_board_dir: /opt/k3s/homarr

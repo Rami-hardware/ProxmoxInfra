@@ -82,8 +82,9 @@
 - name: Warn that the Homarr board is not managed without an API key
   ansible.builtin.debug:
     msg: >-
-      vault_homarr_api_key is not set, so the Homarr board was not applied.
-      Create a key in Homarr (Tools → API) and add it to group_vars/all/vault.yml.
+      No Homarr API key (HOMARR_API_KEY / vault_homarr_api_key), so the board
+      was not applied. Create one in Homarr (Tools → API) and store it as the
+      repo secret VAULT_HOMARR_API_KEY.
   when: k3s_apps_homarr_api_key | length == 0
 
 - name: Apply the Homarr home board
