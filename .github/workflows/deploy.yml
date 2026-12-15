@@ -95,6 +95,11 @@ on:
         # the ci-runners job gets it: registers a runner that isn't yet
         # (a new or rebuilt LXC). See roles/ci_runner/defaults/main.yml.
         required: false
+      HOMARR_API_KEY:
+        # Homarr API key (repo secret VAULT_HOMARR_API_KEY). Only the git-k3s
+        # job gets it: k3s_apps applies the home board through Homarr's API
+        # and skips that step while it is unset.
+        required: false
       PVE_EXPORTER_TOKEN:
         # Read-only PVE API token for prometheus-pve-exporter on host-node.
         # Until it is set, the host-node playbook skips the pve-exporter install
@@ -547,6 +552,8 @@ jobs:
           # roles/k3s_apps (alert-forwarder, cert-manager DNS-01)
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           CF_DNS_API_TOKEN: ${{ secrets.CF_DNS_API_TOKEN }}
+          # roles/k3s_apps (Homarr home board)
+          HOMARR_API_KEY: ${{ secrets.HOMARR_API_KEY }}
         run: |
           [ -n "$TAGS" ] && echo "Only roles: $TAGS" || echo "Whole playbook"
           ansible-playbook -i Ansbile/inventory.ini Ansbile/git-k3s-server.yml --vault-password-file ~/.vault_pass ${TAGS:+--tags "$TAGS"}
