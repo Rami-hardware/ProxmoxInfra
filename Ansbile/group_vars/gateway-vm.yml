@@ -85,6 +85,13 @@ nginx_services_local:
     namespace: media
     auth: false
 
+  # Authelia login portal (argocd-apps/network/authelia.yaml). Never behind
+  # auth itself.
+  - name: auth
+    service: authelia
+    port: 9091
+    namespace: network
+
   - name: adguard
     ip: 192.168.10.200
     port: 8081

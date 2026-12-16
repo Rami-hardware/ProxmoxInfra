@@ -14,6 +14,7 @@ local_dns_lan_names:
   - adguard
   - alertmanager
   - argocd
+  - auth
   - bazarr
   - ca
   - grafana

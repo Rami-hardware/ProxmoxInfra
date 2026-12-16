@@ -74,6 +74,7 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 | Bazarr | <https://bazarr.homelab.lan> | Subtitles (GPU ffmpeg for sync) |
 | qBittorrent | <https://qbittorrent.homelab.lan> | BitTorrent port 6881 open to the internet |
 | Tracearr | <https://tracearr.homelab.lan> | Playback tracking (TimescaleDB pg18 + Redis 8) |
+| Authelia | <https://auth.homelab.lan> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`) |
 | Homarr | <https://homarr.homelab.lan> | Dashboard (Helm, installed by Ansible); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted |
 | FlareSolverr, Scraparr | — | Cloudflare challenge solver; *arr metrics exporter |
 
