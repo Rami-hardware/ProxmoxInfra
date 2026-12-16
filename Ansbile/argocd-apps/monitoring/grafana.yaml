@@ -90,11 +90,34 @@ spec:
             # This turns off Grafana's own alert engine and its Alerting menu.
             - name: GF_UNIFIED_ALERTING_ENABLED
               value: "false"
-            # Lets the Homarr home board embed panels (iframes). Viewers still
-            # need a Grafana login; the cookie is sent because Homarr and
-            # Grafana are both on homelab.lan (same site).
+            # Lets the Homarr home board embed panels (iframes); the Authelia
+            # cookie covers both (*.homelab.lan), so panels sign in too.
             - name: GF_SECURITY_ALLOW_EMBEDDING
               value: "true"
+            # Login is Authelia's: ingress-nginx forward auth passes the
+            # signed-in user in Remote-User (it overwrites any client copy).
+            # Only the two ingress-nginx nodes may set it: git-k3s-server
+            # (flannel 10.42.2.0) and monitoring-server (cni0 10.42.3.1), the
+            # addresses hostNetwork ingress reaches this pod from. No login
+            # form; only Authelia users exist, so each signs up as Admin.
+            - name: GF_AUTH_PROXY_ENABLED
+              value: "true"
+            - name: GF_AUTH_PROXY_HEADER_NAME
+              value: "Remote-User"
+            - name: GF_AUTH_PROXY_HEADER_PROPERTY
+              value: "username"
+            - name: GF_AUTH_PROXY_HEADERS
+              value: "Email:Remote-Email Name:Remote-Name Groups:Remote-Groups"
+            - name: GF_AUTH_PROXY_AUTO_SIGN_UP
+              value: "true"
+            - name: GF_AUTH_PROXY_WHITELIST
+              value: "10.42.2.0/31, 10.42.3.0/31"
+            - name: GF_USERS_AUTO_ASSIGN_ORG_ROLE
+              value: "Admin"
+            - name: GF_AUTH_DISABLE_LOGIN_FORM
+              value: "true"
+            - name: GF_AUTH_SIGNOUT_REDIRECT_URL
+              value: "https://auth.homelab.lan/logout"
             # Landing page: the provisioned overview (roles/grafana).
             - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
               value: "/opt/docker/grafana/provisioning/dashboards/overview.json"

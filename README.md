@@ -82,7 +82,7 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 
 | App | URL | Notes |
 | :--- | :--- | :--- |
-| Grafana | <https://grafana.homelab.lan> | Dashboards (login required); no alert rules live here |
+| Grafana | <https://grafana.homelab.lan> | Dashboards (Authelia login via auth proxy, no own login form); no alert rules live here |
 | Prometheus | <https://prometheus.homelab.lan> | 15d / 12 GB retention, LAN only |
 | Alertmanager | <https://alertmanager.homelab.lan> | Routes to alert-forwarder → Discord; heartbeat to healthchecks.io; LAN only |
 | Loki | `:3100` | Logs, 30d retention; ruler remote-writes `log:*` metrics to Prometheus |
@@ -93,7 +93,7 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 
 | Service | Where | Notes |
 | :--- | :--- | :--- |
-| AdGuard Home | gateway, systemd | Primary DNS (:53), UI <https://adguard.homelab.lan> |
+| AdGuard Home | gateway, systemd | Primary DNS (:53), UI <https://adguard.homelab.lan> (Authelia only; :8081 open to the ingress nodes only) |
 | Unbound | monitoring, systemd | Secondary DNS, full recursion + the same local names |
 | ArgoCD | <https://argocd.homelab.lan> | GitOps; login `admin`, password in `argocd-initial-admin-secret` |
 | Tempo | <https://tempo.homelab.lan> | Traces from Istio and ingress-nginx, 7d; LAN only |
@@ -114,7 +114,10 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 - **Login**: the LAN admin UIs (`*.homelab.lan`, except Jellyfin and Seerr)
   sit behind Authelia (password + TOTP/WebAuthn). Their Services are ClusterIP,
   so no `IP:port` skips the login; Prometheus `:9090` and Alertmanager `:9093`
-  keep NodePorts for scripts and CI. Break-glass: Proxmox `root@pam` and the
+  keep NodePorts for scripts and CI. The apps' own logins are off: the *arr
+  apps use `External` auth, Bazarr has none, qBittorrent trusts the pod
+  network, Grafana takes Authelia's `Remote-User` header, AdGuard has no
+  users. Break-glass: Proxmox `root@pam` and the
   ArgoCD `admin` account.
 - **SSH**: key-only everywhere (`roles/common`). Separate keys per consumer
   (`roles/ssh_access`): the owner's, and CI's — which is also ArgoCD's GitHub

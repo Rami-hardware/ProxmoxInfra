@@ -149,6 +149,21 @@
     replace: '\1address: 0.0.0.0:{{ adguard_ui_port }}'
   notify: Restart AdGuardHome
 
+# No AdGuard login: Authelia in front of adguard.homelab.lan is the only way
+# in, and ufw lets only the ingress-nginx nodes reach the UI port
+# (ufw_ingress_only_ports). With no users AdGuard skips auth; the API calls
+# below still send basic auth, which it then ignores. Restart right away so
+# a later API write can't save the old in-memory users back to the file.
+- name: Remove AdGuard UI users
+  ansible.builtin.replace:
+    path: "{{ adguard_config_path }}"
+    regexp: '^users:\n(?:[ -].*\n)+'
+    replace: "users: []\n"
+  notify: Restart AdGuardHome
+
+- name: Apply AdGuard config changes now
+  ansible.builtin.meta: flush_handlers
+
 # Directory only: recurse set the files to 0700 and the task below set them
 # back to 0600, so both reported a change on every run. The dir is flat.
 - name: Fix AdGuard config directory permissions
