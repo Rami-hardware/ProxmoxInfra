@@ -155,7 +155,9 @@
         # written to board.json.
         HOMARR_PVE_TOKEN: "{{ k3s_apps_homarr_pve_token }}"
       register: k3s_apps_homarr_board
-      changed_when: (k3s_apps_homarr_board.stdout | from_json).changed
+      # A failing script prints nothing on stdout (its error is on stderr);
+      # don't let parsing that hide the error.
+      changed_when: (k3s_apps_homarr_board.stdout | default('{}', true) | from_json).changed | default(false)
 
     - name: Show what changed on the Homarr board
       ansible.builtin.debug:

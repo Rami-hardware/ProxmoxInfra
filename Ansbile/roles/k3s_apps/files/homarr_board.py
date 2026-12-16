@@ -80,6 +80,12 @@ def wait_ready():
             req = urllib.request.Request(URL + "/api/info", headers={"ApiKey": KEY})
             with urllib.request.urlopen(req, timeout=5):
                 return
+        except urllib.error.HTTPError as err:
+            if err.code in (401, 403):
+                sys.exit(f"Homarr rejected the API key (HTTP {err.code}): it was deleted or is wrong. "
+                         "Create a new one in Homarr (Tools -> API) and update the repo secret "
+                         "VAULT_HOMARR_API_KEY.")
+            time.sleep(5)
         except (urllib.error.URLError, OSError):
             time.sleep(5)
     sys.exit(f"Homarr at {URL} did not answer /api/info within 150 s")
