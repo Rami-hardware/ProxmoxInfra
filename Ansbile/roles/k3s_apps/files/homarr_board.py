@@ -17,6 +17,16 @@ integration's secrets are never re-sent (they can't be read back to compare):
 to rotate one, delete the integration in Homarr and let the next run
 recreate it.
 
+Layouts: a board has one layout per screen size, each with a column count
+and a breakpoint (the minimum window width it applies from; Homarr uses the
+largest breakpoint that fits). They are matched by name. Sections and items
+give a position per layout in "at": {"<layout name>": {x, y, w, h}}; an item
+with no position for a layout is not shown there. A plain x/y/w/h applies to
+the first layout only. Homarr's save only updates the positions an existing
+item already has (and a new layout copies every item into it), so an item
+whose set of layouts changes is recreated: saved once without it, then with
+it. A dynamic section must be placed in every layout.
+
 Section and item IDs are derived from the board name and the keys in the
 definition, so they stay stable across runs. Apps that are not in the
 definition are left alone (they may be used by other boards).
@@ -144,25 +154,37 @@ def get_board(name):
     return trpc_query("board.getBoardByName", {"name": name})
 
 
+def spec_layouts(spec):
+    """[{name, columns, breakpoint}], first = the one plain x/y/w/h belong to."""
+    return spec.get("layouts") or [{"name": "Base", "columns": spec["columns"], "breakpoint": 0}]
+
+
 def ensure_board(spec):
     name = spec["name"]
+    wanted = spec_layouts(spec)
     board = get_board(name)
     if board is None:
         call("POST", "/api/boards",
-             {"name": name, "columnCount": spec["columns"], "isPublic": spec["public"]})
+             {"name": name, "columnCount": wanted[0]["columns"], "isPublic": spec["public"]})
         actions.append(f"board created: {name}")
         board = get_board(name)
     if board["isPublic"] != spec["public"]:
         call("PATCH", f"/api/boards/{board['id']}/visibility",
              {"visibility": "public" if spec["public"] else "private"})
         actions.append(f"board visibility: {'public' if spec['public'] else 'private'}")
-    base = min(board["layouts"], key=lambda layout: layout["breakpoint"])
-    if base["columnCount"] != spec["columns"]:
-        layouts = [dict(layout, columnCount=spec["columns"]) if layout["id"] == base["id"] else layout
-                   for layout in board["layouts"]]
-        trpc_mutate("board.saveLayouts", {"id": board["id"], "layouts": layouts})
-        actions.append(f"board columns: {base['columnCount']} -> {spec['columns']}")
-        board = get_board(name)  # a column change gives the layout a new id
+
+    current = {(lay["name"], lay["columnCount"], lay["breakpoint"]) for lay in board["layouts"]}
+    if current != {(lay["name"], lay["columns"], lay["breakpoint"]) for lay in wanted}:
+        by_name = {lay["name"]: lay["id"] for lay in board["layouts"]}
+        # Unknown ids are created (Homarr copies item positions over from the
+        # closest layout; saveBoard below then sets the real ones); existing
+        # layouts not listed are deleted.
+        trpc_mutate("board.saveLayouts", {"id": board["id"], "layouts": [
+            {"id": by_name.get(lay["name"], f"new-{lay['name']}"), "name": lay["name"],
+             "columnCount": lay["columns"], "breakpoint": lay["breakpoint"]} for lay in wanted]})
+        actions.append("board layouts: " + ", ".join(
+            f"{lay['name']} {lay['columns']} cols from {lay['breakpoint']}px" for lay in wanted))
+        board = get_board(name)  # a column change gives a layout a new id
     return board
 
 
@@ -170,7 +192,18 @@ def stable_id(board_name, kind, key):
     return f"{board_name}-{kind}-{key}"[:64]
 
 
-def desired_sections(board_name, sections, layout_id):
+def positions(obj, layout_ids, default_layout, every_layout=False):
+    """[(layout_id, {x, y, w, h})] for every layout the object is placed in."""
+    at = obj.get("at") or {default_layout: {k: obj[k] for k in ("x", "y", "w", "h")}}
+    unknown = set(at) - set(layout_ids)
+    if unknown:
+        sys.exit(f"{obj['key']}: position for unknown layout(s) {sorted(unknown)}")
+    if every_layout and set(at) != set(layout_ids):
+        sys.exit(f"{obj['key']}: a box needs a position in every layout {sorted(layout_ids)}")
+    return [(layout_ids[name], pos) for name, pos in at.items()]
+
+
+def desired_sections(board_name, sections, layout_ids, default_layout):
     """empty/category sections stack vertically (y); a dynamic section is a
     titled box placed inside another section's grid (parent, x, y, w, h)."""
     out = []
@@ -184,9 +217,9 @@ def desired_sections(board_name, sections, layout_id):
                 "layouts": [{
                     "layoutId": layout_id,
                     "parentSectionId": stable_id(board_name, "s", sec["parent"]),
-                    "xOffset": sec["x"], "yOffset": sec["y"],
-                    "width": sec["w"], "height": sec["h"],
-                }],
+                    "xOffset": pos["x"], "yOffset": pos["y"],
+                    "width": pos["w"], "height": pos["h"],
+                } for layout_id, pos in positions(sec, layout_ids, default_layout, every_layout=True)],
             })
             continue
         item = {"id": sid, "kind": sec["kind"], "yOffset": sec["y"], "xOffset": 0}
@@ -196,7 +229,7 @@ def desired_sections(board_name, sections, layout_id):
     return out
 
 
-def desired_items(board_name, items, layout_id, app_ids, integration_ids):
+def desired_items(board_name, items, layout_ids, default_layout, app_ids, integration_ids):
     out = []
     for it in items:
         missing = [name for name in it.get("integrations", []) if name not in integration_ids]
@@ -217,9 +250,9 @@ def desired_items(board_name, items, layout_id, app_ids, integration_ids):
             "layouts": [{
                 "layoutId": layout_id,
                 "sectionId": stable_id(board_name, "s", it["section"]),
-                "xOffset": it["x"], "yOffset": it["y"],
-                "width": it["w"], "height": it["h"],
-            }],
+                "xOffset": pos["x"], "yOffset": pos["y"],
+                "width": pos["w"], "height": pos["h"],
+            } for layout_id, pos in positions(it, layout_ids, default_layout)],
         })
     return out
 
@@ -257,13 +290,20 @@ def main():
     integration_ids = upsert_integrations(spec.get("integrations", []))
     board = ensure_board(spec["board"])
     name = spec["board"]["name"]
-    if len(board["layouts"]) > 1:
-        actions.append("warning: board has extra layouts; only the base layout is managed")
-    base = min(board["layouts"], key=lambda layout: layout["breakpoint"])
+    layout_ids = {lay["name"]: lay["id"] for lay in board["layouts"]}
+    default_layout = spec_layouts(spec["board"])[0]["name"]
 
-    sections = desired_sections(name, spec["sections"], base["id"])
-    items = desired_items(name, spec["items"], base["id"], app_ids, integration_ids)
+    sections = desired_sections(name, spec["sections"], layout_ids, default_layout)
+    items = desired_items(name, spec["items"], layout_ids, default_layout, app_ids, integration_ids)
     if normalize(sections, items) != normalize(board["sections"], board["items"]):
+        def layout_set(obj):
+            return {lay["layoutId"] for lay in obj["layouts"]}
+        live = {i["id"]: i for i in board["items"]}
+        stale = {i["id"] for i in items if i["id"] in live and layout_set(live[i["id"]]) != layout_set(i)}
+        if stale:
+            trpc_mutate("board.saveBoard", {"id": board["id"], "sections": sections,
+                                            "items": [i for i in items if i["id"] not in stale]})
+            actions.append("recreated (layouts changed): " + ", ".join(sorted(s[len(name) + 3:] for s in stale)))
         trpc_mutate("board.saveBoard", {"id": board["id"], "sections": sections, "items": items})
         actions.append(f"board content saved ({len(sections)} sections, {len(items)} items)")
 
