@@ -1,9 +1,10 @@
 ---
 # ── Homarr ────────────────────────────────────────────────────────────────────
-# Homarr dashboard (homarr ns); values in templates/homarr-values.yml.j2.
-# Installed from the upstream Helm chart rather than a hand-written manifest.
-# The chart only accepts SECRET_ENCRYPTION_KEY through an existing Secret, so
-# the key is generated once on the node and never stored in git.
+# Homarr itself is an ArgoCD app (argocd-apps/homarr-app.yaml: the upstream
+# chart, values inline). This part makes what git
+# can't hold: the encryption key Secret (the chart only reads
+# SECRET_ENCRYPTION_KEY from an existing Secret; generated once, never in
+# git), the internal CA on its volume, and the home board.
 - name: Create Homarr namespace
   ansible.builtin.shell:
     cmd: |
@@ -52,28 +53,33 @@
   changed_when: true
   no_log: true
 
-- name: Template Homarr Helm values
-  ansible.builtin.template:
-    src: homarr-values.yml.j2
-    dest: /tmp/homarr-values.yml
-    mode: '0600'
-
-- name: Install Homarr via Helm
-  kubernetes.core.helm:
-    name: homarr
-    chart_ref: homarr-labs/homarr
-    chart_version: "{{ k3s_apps_homarr_chart_version }}"
-    release_namespace: "{{ k3s_apps_homarr_namespace }}"
-    values_files:
-      - /tmp/homarr-values.yml
-    update_repo_cache: false
-    wait: true
-    wait_timeout: 5m
-    kubeconfig: /etc/rancher/k3s/k3s.yaml
+# Ansible installed Homarr with Helm until ArgoCD took it over. Drop Helm's
+# release record only (sh.helm.release.v1.homarr.*), so `helm` no longer
+# claims the objects; the Deployment, Service and PVC stay, now ArgoCD's.
+- name: Forget the old Homarr Helm release
+  ansible.builtin.command:
+    cmd: >-
+      k3s kubectl -n {{ k3s_apps_homarr_namespace }} delete secret
+      -l owner=helm,name=homarr --ignore-not-found
   environment:
-    HELM_REPOSITORY_CONFIG: /etc/helm/repositories.yaml
-    HELM_REPOSITORY_CACHE: /etc/helm/cache
-    HELM_PLUGINS: "{{ k3s_apps_helm_plugins_dir }}"
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_homarr_helm_forget
+  changed_when: "'deleted' in k3s_apps_homarr_helm_forget.stdout"
+
+# The steps below exec into the pod. On a fresh cluster ArgoCD creates it
+# after this playbook has registered the app, so wait for it.
+- name: Wait for ArgoCD to run Homarr
+  ansible.builtin.command:
+    cmd: >-
+      k3s kubectl -n {{ k3s_apps_homarr_namespace }} rollout status
+      deployment/homarr --timeout=60s
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_homarr_ready
+  until: k3s_apps_homarr_ready.rc == 0
+  retries: 15
+  delay: 20
+  changed_when: false
 
 # Homarr calls https://auth.homelab.lan (OIDC login) and needs the internal
 # CA: NODE_EXTRA_CA_CERTS points at this file on its volume. Node reads it

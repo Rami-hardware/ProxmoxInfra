@@ -92,16 +92,10 @@ k3s_apps_nodes:
   - monitoring-server
 
 # ── Homarr ────────────────────────────────────────────────────────────────────
-# Installed from the upstream Helm chart (homarr-labs/homarr), not from a
-# manifest in argocd-apps/. Pinned so a chart release cannot change the
-# deployment on an unrelated playbook run.
-# renovate: datasource=helm depName=homarr registryUrl=https://homarr-labs.github.io/charts
-k3s_apps_homarr_chart_version: "8.29.1"
+# Deployed by ArgoCD (argocd-apps/homarr-app.yaml, chart version pinned
+# there); these vars cover what tasks/homarr.yml still does on the cluster.
 k3s_apps_homarr_namespace: media
-k3s_apps_homarr_node: media-server
-k3s_apps_homarr_hostname: homarr.homelab.lan
 k3s_apps_homarr_timezone: "Asia/Riyadh"
-k3s_apps_homarr_storage_size: 1Gi
 # Holds db-encryption-key, generated on the node on first run. Never in git.
 k3s_apps_homarr_encryption_secret: homarr-db-encryption
 

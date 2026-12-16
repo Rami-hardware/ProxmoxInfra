@@ -37,8 +37,8 @@ Three layers, each with a clear owner:
 | Layer | Owns | Changed by |
 | :--- | :--- | :--- |
 | **Terraform** (`Terraform/`) | Proxmox VMs and LXCs; Cloudflare zone settings, cache rules, tunnel | CI applies on `main` after approval (destroy/replace is blocked) |
-| **Ansible** (`Ansbile/`, 19 roles) | Host config, K3s, Helm releases (cert-manager, MetalLB, ingress-nginx, Istio, ArgoCD, Image Updater, Homarr), cluster DaemonSets, Ingress routes | CI, only the roles whose files changed |
-| **ArgoCD** (`Ansbile/argocd-apps/`) | The apps in the `media`, `monitoring`, `network` namespaces | Push to `main`; ArgoCD syncs (self-heal + prune) |
+| **Ansible** (`Ansbile/`, 19 roles) | Host config, K3s, Helm releases (cert-manager, MetalLB, ingress-nginx, Istio, ArgoCD, Image Updater), cluster DaemonSets, Ingress routes | CI, only the roles whose files changed |
+| **ArgoCD** (`Ansbile/argocd-apps/`) | The apps in the `media`, `monitoring`, `network` namespaces, plus Homarr (Helm chart) | Push to `main`; ArgoCD syncs (self-heal + prune) |
 
 ### Hosts
 
@@ -75,7 +75,7 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 | qBittorrent | <https://qbittorrent.homelab.lan> | BitTorrent port 6881 open to the internet |
 | Tracearr | <https://tracearr.homelab.lan> | Playback tracking (TimescaleDB pg18 + Redis 8); login via Authelia OIDC |
 | Authelia | <https://auth.homelab.lan> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`); also the OIDC provider for Argo CD, Homarr, Tracearr (clients in `argocd-apps/network/authelia/configuration.yml`) |
-| Homarr | <https://homarr.homelab.lan> | Dashboard (Helm, installed by Ansible); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted; login only via Authelia OIDC |
+| Homarr | <https://homarr.homelab.lan> | Dashboard (ArgoCD app `homarr-app.yaml`: upstream Helm chart, values inline); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted; login only via Authelia OIDC |
 | FlareSolverr, Scraparr | — | Cloudflare challenge solver; *arr metrics exporter |
 
 ### Monitoring — `monitoring` namespace (monitoring-server)
