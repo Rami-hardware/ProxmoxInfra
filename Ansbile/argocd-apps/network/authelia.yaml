@@ -161,7 +161,11 @@ spec:
             periodSeconds: 30
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            # Not read-only: Authelia writes /app/.healthcheck.env at every
+            # start (for the image's own healthcheck script; there is no
+            # setting to move it) and fails its startup checks if it can't.
+            # Tested: non-root + no capabilities + writable root starts fine.
+            readOnlyRootFilesystem: false
             capabilities:
               drop: ["ALL"]
           resources:
