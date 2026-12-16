@@ -159,6 +159,39 @@ k3s_apps_authelia_smtp_password: "{{ lookup('env', 'AUTHELIA_SMTP_PASSWORD') | d
 k3s_apps_authelia_notifier_secret: authelia-notifier
 k3s_apps_authelia_mail_sender_name: "Rami's Homelab"
 
+# OIDC provider (argocd-apps/network/authelia/configuration.yml lists the
+# clients). files/authelia_oidc_secrets.py keeps the authelia-oidc Secret
+# (signing key, HMAC, one random secret + hash per client) and copies each
+# client secret to its app's namespace.
+k3s_apps_authelia_issuer: "https://auth.{{ local_dns_lan_domain }}"
+k3s_apps_authelia_oidc_secret: authelia-oidc
+k3s_apps_authelia_oidc_dir: /opt/k3s/authelia
+k3s_apps_authelia_oidc_clients: [argocd, homarr, tracearr]
+k3s_apps_authelia_oidc_copies:
+  - client: argocd
+    namespace: argocd
+    name: argocd-oidc
+    secret_key: clientSecret
+    # Argo CD resolves $argocd-oidc:clientSecret only in Secrets with this label.
+    labels:
+      app.kubernetes.io/part-of: argocd
+  - client: homarr
+    namespace: media
+    name: homarr-oidc
+    id_key: oidc-client-id
+    secret_key: oidc-client-secret
+  - client: tracearr
+    namespace: media
+    name: tracearr-oidc
+    id_key: client-id
+    secret_key: client-secret
+
+# The internal CA (cert-manager's homelab-ca-issuer) on the k3s server. Apps
+# that call https://auth.homelab.lan from inside the cluster must trust it;
+# k3s_apps puts it in the homelab-ca ConfigMap of these namespaces.
+k3s_apps_homelab_ca_file: /opt/k3s/local-tls/ca.crt
+k3s_apps_homelab_ca_namespaces: [media]
+
 # ── Intel GPU device plugin ───────────────────────────────────────────────────
 # Hands the media node's Arc GPU (i915) to pods as the resource
 # gpu.intel.com/i915, so Jellyfin, Bazarr and intel-gpu-exporter get

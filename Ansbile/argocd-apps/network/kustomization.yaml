@@ -7,6 +7,14 @@ resources:
   - authelia.yaml
   - networkpolicy.yaml
 
+# The config is a generated ConfigMap: its name gets a content hash, so a
+# config change rolls the Authelia pod (it reads the file only at startup).
+configMapGenerator:
+  - name: authelia-config
+    namespace: network
+    files:
+      - configuration.yml=authelia/configuration.yml
+
 components:
   - ../components/mesh-network-policy
 

@@ -88,6 +88,33 @@ spec:
               value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@tracearr-timescale.media.svc.cluster.local:5432/$(POSTGRES_DB)"
             - name: REDIS_URL
               value: "redis://tracearr-redis.media.svc.cluster.local:6379"
+            # Login through Authelia (OIDC). The client secret comes from
+            # tracearr-oidc (roles/k3s_apps, part authelia). The owner account
+            # is linked by email on the first Authelia login; then turn off
+            # the local/Plex logins in Tracearr's settings.
+            - name: OIDC_ISSUER_URL
+              value: "https://auth.homelab.lan"
+            - name: OIDC_PROVIDER_NAME
+              value: "Authelia"
+            - name: OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: tracearr-oidc
+                  key: client-id
+                  optional: true
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: tracearr-oidc
+                  key: client-secret
+                  optional: true
+            # Behind ingress-nginx (one hop): take https and the host from
+            # X-Forwarded-*, so the OIDC redirect_uri is the https one.
+            - name: TRUST_PROXY
+              value: "true"
+            # The internal CA, for the calls to https://auth.homelab.lan.
+            - name: NODE_EXTRA_CA_CERTS
+              value: "/etc/homelab-ca/ca.crt"
           envFrom:
             - secretRef:
                 name: tracearr-secret
@@ -96,6 +123,9 @@ spec:
           volumeMounts:
             - name: backup
               mountPath: /data/backup
+            - name: homelab-ca
+              mountPath: /etc/homelab-ca
+              readOnly: true
           resources:
             requests:
               memory: "128Mi"
@@ -107,6 +137,11 @@ spec:
         - name: backup
           persistentVolumeClaim:
             claimName: tracearr-backup-pvc
+        # roles/k3s_apps (part authelia) publishes it in this namespace.
+        - name: homelab-ca
+          configMap:
+            name: homelab-ca
+            optional: true
 ---
 apiVersion: v1
 kind: Service

@@ -122,3 +122,74 @@
   ansible.builtin.file:
     path: "{{ k3s_apps_authelia_users_tmp }}"
     state: absent
+
+# ── OIDC provider ────────────────────────────────────────────────────────────
+# Argo CD, Homarr and Tracearr sign in through Authelia's OIDC provider. The
+# script generates the signing key, HMAC secret and one secret per client
+# once, keeps them in authelia-oidc (Authelia reads only the hashes) and copies
+# each client secret into its app's namespace. Nothing is printed.
+- name: Ensure the Authelia OIDC directory exists
+  ansible.builtin.file:
+    path: "{{ k3s_apps_authelia_oidc_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Install the Authelia OIDC secrets script
+  ansible.builtin.copy:
+    src: authelia_oidc_secrets.py
+    dest: "{{ k3s_apps_authelia_oidc_dir }}/authelia_oidc_secrets.py"
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Write the Authelia OIDC client list
+  ansible.builtin.copy:
+    content: "{{ k3s_apps_authelia_oidc_spec | to_nice_json }}\n"
+    dest: "{{ k3s_apps_authelia_oidc_dir }}/clients.json"
+    owner: root
+    group: root
+    mode: '0600'
+  vars:
+    k3s_apps_authelia_oidc_spec:
+      namespace: "{{ k3s_apps_authelia_namespace }}"
+      secret: "{{ k3s_apps_authelia_oidc_secret }}"
+      clients: "{{ k3s_apps_authelia_oidc_clients }}"
+      copies: "{{ k3s_apps_authelia_oidc_copies }}"
+
+- name: Ensure the Authelia OIDC secrets and their app copies
+  ansible.builtin.command:
+    cmd: >-
+      python3 {{ k3s_apps_authelia_oidc_dir }}/authelia_oidc_secrets.py
+      {{ k3s_apps_authelia_oidc_dir }}/clients.json
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_authelia_oidc
+  changed_when: (k3s_apps_authelia_oidc.stdout | default('{}', true) | from_json).changed | default(false)
+
+# Authelia reads its config and secret files only at startup. Not on the
+# first run: the pod doesn't mount authelia-oidc until ArgoCD syncs main.
+- name: Restart Authelia to load new OIDC keys
+  ansible.builtin.command:
+    cmd: k3s kubectl -n {{ k3s_apps_authelia_namespace }} rollout restart deployment/authelia
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_authelia_restart
+  changed_when: true
+  failed_when: false
+  when: (k3s_apps_authelia_oidc.stdout | from_json).authelia_changed
+
+- name: Publish the internal CA as the homelab-ca ConfigMap
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl create configmap homelab-ca --namespace={{ item }} \
+        --from-file=ca.crt={{ k3s_apps_homelab_ca_file }} \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  loop: "{{ k3s_apps_homelab_ca_namespaces }}"
+  register: k3s_apps_homelab_ca_apply
+  changed_when: "'unchanged' not in k3s_apps_homelab_ca_apply.stdout"

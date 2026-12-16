@@ -15,10 +15,29 @@ env:
   # Homarr builds absolute auth callback URLs from this, so it must match the
   # hostname the local ingress serves.
   BASE_URL: "https://{{ k3s_apps_homarr_hostname }}"
+  # Login is Authelia only (OIDC, auto-redirect). The existing account is
+  # linked by its email; group membership stays managed in Homarr, so the
+  # owner keeps its rights. The board script uses an API key, not a login.
+  AUTH_PROVIDERS: "oidc"
+  AUTH_OIDC_ISSUER: "{{ k3s_apps_authelia_issuer }}"
+  AUTH_OIDC_CLIENT_NAME: "Authelia"
+  AUTH_OIDC_AUTO_LOGIN: "true"
+  AUTH_OIDC_FORCE_USERINFO: "true"
+  AUTH_OIDC_ENABLE_DANGEROUS_CREDENTIALS_LINKING: "true"
+  AUTH_OIDC_GROUPS_LOCAL_MANAGEMENT: "true"
+  AUTH_LOGOUT_REDIRECT_URL: "{{ k3s_apps_authelia_issuer }}/logout"
+  # The internal CA for the calls to Authelia (installed on the volume by
+  # tasks/homarr.yml; read at start, so that task restarts Homarr).
+  NODE_EXTRA_CA_CERTS: "/appdata/trusted-certificates/homelab-ca.crt"
 
 # The chart reads SECRET_ENCRYPTION_KEY only from an existing Secret, which is
 # why the key is generated on the node and never committed.
 envSecrets:
+  # Client id + secret from roles/k3s_apps (part authelia).
+  authOidcCredentials:
+    existingSecret: homarr-oidc
+    oidcClientId: oidc-client-id
+    oidcClientSecret: oidc-client-secret
   dbEncryption:
     existingSecret: "{{ k3s_apps_homarr_encryption_secret }}"
     key: db-encryption-key
