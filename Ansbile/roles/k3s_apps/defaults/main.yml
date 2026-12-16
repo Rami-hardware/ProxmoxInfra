@@ -160,7 +160,7 @@ k3s_apps_authelia_mail_sender_name: "Rami's Homelab"
 k3s_apps_authelia_issuer: "https://auth.{{ local_dns_lan_domain }}"
 k3s_apps_authelia_oidc_secret: authelia-oidc
 k3s_apps_authelia_oidc_dir: /opt/k3s/authelia
-k3s_apps_authelia_oidc_clients: [argocd, homarr, tracearr]
+k3s_apps_authelia_oidc_clients: [argocd, homarr, tracearr, vaultwarden]
 k3s_apps_authelia_oidc_copies:
   - client: argocd
     namespace: argocd
@@ -179,12 +179,17 @@ k3s_apps_authelia_oidc_copies:
     name: tracearr-oidc
     id_key: client-id
     secret_key: client-secret
+  - client: vaultwarden
+    namespace: network
+    name: vaultwarden-oidc
+    id_key: client-id
+    secret_key: client-secret
 
 # The internal CA (cert-manager's homelab-ca-issuer) on the k3s server. Apps
 # that call https://auth.homelab.lan from inside the cluster must trust it;
 # k3s_apps puts it in the homelab-ca ConfigMap of these namespaces.
 k3s_apps_homelab_ca_file: /opt/k3s/local-tls/ca.crt
-k3s_apps_homelab_ca_namespaces: [media]
+k3s_apps_homelab_ca_namespaces: [media, network]
 
 # ── Intel GPU device plugin ───────────────────────────────────────────────────
 # Hands the media node's Arc GPU (i915) to pods as the resource

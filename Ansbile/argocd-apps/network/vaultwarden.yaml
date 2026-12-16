@@ -1,0 +1,231 @@
+---
+# Vaultwarden — Bitwarden-compatible password manager, LAN only
+# (https://vault.homelab.lan, no public tunnel). Works with the official
+# Bitwarden apps and browser extensions: set the server URL to
+# https://vault.homelab.lan (the device must trust the homelab CA,
+# http://ca.homelab.lan/ca.crt).
+#
+# Login: Authelia SSO (OIDC client "vaultwarden", two_factor) is the only way
+# in (SSO_ONLY). The vault is still encrypted with the user's master password,
+# which Authelia never sees — SSO proves who you are, the master password
+# unlocks the data.
+#
+# The Ingress has NO forward auth (nginx_services_local, no `auth: true`): the
+# apps and extensions call /api and /identity without a browser session, so
+# an Authelia redirect there would break them. Vaultwarden does its own SSO.
+#
+# Secrets are NOT here: roles/k3s_apps (part authelia) copies the OIDC client
+# id/secret into Secret vaultwarden-oidc and the homelab CA into ConfigMap
+# homelab-ca. The /admin page is off (no ADMIN_TOKEN).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vaultwarden
+  namespace: network
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vaultwarden-data
+  namespace: network
+spec:
+  # local-path binds the volume to the node the pod first runs on, hence the
+  # nodeSelector below.
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vaultwarden
+  namespace: network
+spec:
+  replicas: 1
+  # One writer on the SQLite DB.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vaultwarden
+  template:
+    metadata:
+      labels:
+        app: vaultwarden
+    spec:
+      serviceAccountName: vaultwarden
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: gateway-server
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Vaultwarden (rustls) reads the system trust store from SSL_CERT_FILE.
+        # Build one bundle = public CAs + homelab CA, so it trusts
+        # https://auth.homelab.lan for OIDC discovery and the token call.
+        - name: ca-bundle
+          image: vaultwarden/server:latest
+          command:
+            - sh
+            - -c
+            - cat /etc/ssl/certs/ca-certificates.crt /homelab-ca/ca.crt > /ca-bundle/ca-certificates.crt
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - name: homelab-ca
+              mountPath: /homelab-ca
+              readOnly: true
+            - name: ca-bundle
+              mountPath: /ca-bundle
+      containers:
+        - name: vaultwarden
+          image: vaultwarden/server:latest
+          env:
+            - name: TZ
+              value: Asia/Riyadh
+            - name: DOMAIN
+              value: https://vault.homelab.lan
+            # Non-root can't bind :80.
+            - name: ROCKET_PORT
+              value: "8080"
+            - name: SSL_CERT_FILE
+              value: /ca-bundle/ca-certificates.crt
+            # Accounts are made only through SSO; no password sign-up,
+            # no invitations, no password hints.
+            - name: SIGNUPS_ALLOWED
+              value: "false"
+            - name: INVITATIONS_ALLOWED
+              value: "false"
+            - name: SHOW_PASSWORD_HINT
+              value: "false"
+            # Site icons would need internet egress; off (no leak of the
+            # sites in the vault either).
+            - name: DISABLE_ICON_DOWNLOAD
+              value: "true"
+            - name: SSO_ENABLED
+              value: "true"
+            - name: SSO_ONLY
+              value: "true"
+            - name: SSO_SIGNUPS_ALLOWED
+              value: "true"
+            - name: SSO_AUTHORITY
+              value: https://auth.homelab.lan
+            - name: SSO_SCOPES
+              value: "email profile"
+            - name: SSO_PKCE
+              value: "true"
+            # Vaultwarden keeps its own session (refresh tokens) after the SSO
+            # login, so the apps don't need an Authelia refresh token.
+            - name: SSO_AUTH_ONLY_NOT_SESSION
+              value: "true"
+            - name: SSO_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: vaultwarden-oidc
+                  key: client-id
+            - name: SSO_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vaultwarden-oidc
+                  key: client-secret
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /alive
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /alive
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: ca-bundle
+              mountPath: /ca-bundle
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: vaultwarden-data
+        - name: homelab-ca
+          configMap:
+            name: homelab-ca
+        - name: ca-bundle
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vaultwarden
+  namespace: network
+spec:
+  selector:
+    app: vaultwarden
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# OIDC: Vaultwarden calls https://auth.homelab.lan (discovery, token, JWKS)
+# through ingress-nginx — the MetalLB VIP and the two ingress nodes. Nothing
+# else leaves the pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vaultwarden-egress-oidc
+  namespace: network
+spec:
+  podSelector:
+    matchLabels:
+      app: vaultwarden
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.210/32
+        - ipBlock:
+            cidr: 192.168.10.203/32
+        - ipBlock:
+            cidr: 192.168.10.204/32
+      ports:
+        - protocol: TCP
+          port: 443

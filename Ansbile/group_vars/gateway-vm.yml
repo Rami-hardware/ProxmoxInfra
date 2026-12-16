@@ -105,6 +105,14 @@ nginx_services_local:
     port: 9091
     namespace: network
 
+  # Vaultwarden (argocd-apps/network/vaultwarden.yaml). No forward auth: the
+  # Bitwarden apps call its API without a browser session; it logs in through
+  # Authelia itself (OIDC, SSO only).
+  - name: vault
+    service: vaultwarden
+    port: 8080
+    namespace: network
+
   - name: adguard
     ip: 192.168.10.200
     port: 8081
