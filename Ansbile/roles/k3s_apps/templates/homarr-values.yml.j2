@@ -32,17 +32,15 @@ persistence:
     accessMode: ReadWriteOnce
     storageClassName: local-path
 
-# NodePort, matching the other media services: the gateway's nginx ingress
-# reaches this node directly at {{ k3s_apps_homarr_node_port }}.
+# ClusterIP: homarr.homelab.lan (ingress-nginx + Authelia) is the only way in.
 service:
   enabled: true
-  type: NodePort
+  type: ClusterIP
   ports:
     app:
       port: 7575
       targetPort: http
       protocol: TCP
-      nodePort: {{ k3s_apps_homarr_node_port }}
 
 nodeSelector:
   kubernetes.io/hostname: "{{ k3s_apps_homarr_node }}"

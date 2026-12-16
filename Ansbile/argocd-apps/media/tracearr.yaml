@@ -114,11 +114,10 @@ metadata:
   name: tracearr
   namespace: media
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: tracearr
   ports:
     - name: http
       port: 3000
       targetPort: 3000
-      nodePort: 30324

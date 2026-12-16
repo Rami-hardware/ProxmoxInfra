@@ -115,11 +115,10 @@ metadata:
   name: radarr
   namespace: media
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: radarr
   ports:
     - name: http
       port: 7878
       targetPort: 7878
-      nodePort: 7878

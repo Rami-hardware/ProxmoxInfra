@@ -43,8 +43,13 @@ k3s_apps_ingress_trusted_nodes:
 # Gateway API release it was built against (istio/istio go.mod).
 # renovate: datasource=github-releases depName=istio/istio
 k3s_apps_istio_version: "1.30.8"
-# OCI registry for the Istio charts (the HTTP repo returns 403).
-k3s_apps_istio_chart_repo: "oci://gcr.io/istio-release/charts"
+# Istio retired its Google hosting on 2026-12-16 (gcr.io/istio-release, the
+# GCS chart bucket and registry.istio.io all answer 403):
+# https://istio.io/latest/blog/2026/retirement-of-gcp/
+# Charts come from ghcr.io; images from Docker Hub (the charts still default
+# to registry.istio.io, so every release sets hub).
+k3s_apps_istio_chart_repo: "oci://ghcr.io/istio/release/charts"
+k3s_apps_istio_hub: "docker.io/istio"
 
 # Helm charts pinned to what was installed on 2026-11-13 (they used to float to
 # the newest chart on every deploy). Bump on purpose.
@@ -94,7 +99,6 @@ k3s_apps_nodes:
 k3s_apps_homarr_chart_version: "8.29.1"
 k3s_apps_homarr_namespace: media
 k3s_apps_homarr_node: media-server
-k3s_apps_homarr_node_port: 7575
 k3s_apps_homarr_hostname: homarr.homelab.lan
 k3s_apps_homarr_timezone: "Asia/Riyadh"
 k3s_apps_homarr_storage_size: 1Gi

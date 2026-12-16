@@ -5,5 +5,6 @@ configs:
 
 server:
   service:
-    type: NodePort
-    nodePortHttp: 30321
+    # ClusterIP: argocd.homelab.lan (ingress-nginx + Authelia) is the only
+    # way in; no NodePort that skips the login.
+    type: ClusterIP
