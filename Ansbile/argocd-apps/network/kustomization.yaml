@@ -4,6 +4,7 @@ kind: Kustomization
 
 resources:
   - adguard-home.yaml
+  - authelia.yaml
   - networkpolicy.yaml
 
 components:
@@ -14,3 +15,7 @@ components:
 images:
   - name: adguard/adguardhome
     newTag: "v0.107.79"
+  # Follows major 4 only (digest pinned by Image Updater in
+  # .argocd-source-network.yaml): a new major can change the config schema.
+  - name: authelia/authelia
+    newTag: "4"

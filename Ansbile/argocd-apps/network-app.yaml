@@ -4,9 +4,15 @@ kind: Application
 metadata:
   name: network
   namespace: argocd
-  # No Image Updater annotations: this namespace runs no images from
-  # argocd-apps. AdGuard is a systemd service on the gateway (roles/adguard,
-  # adguard_version), not a pod.
+  # AdGuard is a systemd service on the gateway (roles/adguard,
+  # adguard_version), not a pod. Authelia follows major 4 (digest of the
+  # `4` tag): a new major can change its config schema.
+  annotations:
+    argocd-image-updater.argoproj.io/image-list: >-
+      authelia=authelia/authelia:4
+    argocd-image-updater.argoproj.io/authelia.update-strategy: digest
+    argocd-image-updater.argoproj.io/write-back-method: git:secret:argocd/git-creds
+    argocd-image-updater.argoproj.io/git-branch: main
 spec:
   project: default
   source:

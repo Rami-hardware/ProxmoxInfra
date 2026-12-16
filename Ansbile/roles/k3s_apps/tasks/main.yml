@@ -76,3 +76,7 @@
 - name: "Homarr"
   ansible.builtin.import_tasks: homarr.yml
   tags: [k3s_apps_homarr]
+
+- name: "Authelia secrets"
+  ansible.builtin.import_tasks: authelia.yml
+  tags: [k3s_apps_authelia]
