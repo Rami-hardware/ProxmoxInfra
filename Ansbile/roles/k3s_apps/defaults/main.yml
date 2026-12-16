@@ -133,6 +133,20 @@ k3s_apps_homarr_news_feeds:
   - https://collider.com/feed/               # trailers, release dates
   - https://www.whats-on-netflix.com/feed/   # what's coming to / leaving streaming
 
+# ── Authelia ──────────────────────────────────────────────────────────────────
+# SSO + TOTP for the LAN admin apps. The app is an ArgoCD manifest
+# (argocd-apps/network/authelia.yaml); this role only creates its secrets
+# (tasks/authelia.yml). The admin password hash is the CI secret
+# AUTHELIA_ADMIN_PASSWORD_HASH (argon2id digest from
+# `authelia crypto hash generate argon2`); the user isn't created until it is set.
+k3s_apps_authelia_namespace: network
+k3s_apps_authelia_keys_secret: authelia-secrets
+k3s_apps_authelia_users_secret: authelia-users
+k3s_apps_authelia_users_tmp: /root/.authelia-users.yml
+k3s_apps_authelia_admin_user: rami
+k3s_apps_authelia_admin_displayname: Rami
+k3s_apps_authelia_admin_password_hash: "{{ lookup('env', 'AUTHELIA_ADMIN_PASSWORD_HASH') | default('', true) }}"
+
 # ── Intel GPU device plugin ───────────────────────────────────────────────────
 # Hands the media node's Arc GPU (i915) to pods as the resource
 # gpu.intel.com/i915, so Jellyfin, Bazarr and intel-gpu-exporter get

@@ -95,6 +95,11 @@ on:
         # the ci-runners job gets it: registers a runner that isn't yet
         # (a new or rebuilt LXC). See roles/ci_runner/defaults/main.yml.
         required: false
+      AUTHELIA_ADMIN_PASSWORD_HASH:
+        # argon2id digest of the Authelia admin password (never the password).
+        # Only the git-k3s job gets it: k3s_apps (part authelia) builds the
+        # authelia-users Secret from it and skips that while it is unset.
+        required: false
       HOMARR_API_KEY:
         # Homarr API key (repo secret VAULT_HOMARR_API_KEY). Only the git-k3s
         # job gets it: k3s_apps applies the home board through Homarr's API
@@ -557,6 +562,8 @@ jobs:
           # its Proxmox health tile)
           HOMARR_API_KEY: ${{ secrets.HOMARR_API_KEY }}
           PVE_EXPORTER_TOKEN: ${{ secrets.PVE_EXPORTER_TOKEN }}
+          # roles/k3s_apps (Authelia users file)
+          AUTHELIA_ADMIN_PASSWORD_HASH: ${{ secrets.AUTHELIA_ADMIN_PASSWORD_HASH }}
         run: |
           [ -n "$TAGS" ] && echo "Only roles: $TAGS" || echo "Whole playbook"
           ansible-playbook -i Ansbile/inventory.ini Ansbile/git-k3s-server.yml --vault-password-file ~/.vault_pass ${TAGS:+--tags "$TAGS"}

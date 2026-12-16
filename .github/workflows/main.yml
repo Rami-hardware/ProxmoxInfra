@@ -196,6 +196,7 @@ jobs:
       PVE_EXPORTER_TOKEN: ${{ secrets.PVE_EXPORTER_TOKEN }}
       RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
       HOMARR_API_KEY: ${{ secrets.VAULT_HOMARR_API_KEY }}
+      AUTHELIA_ADMIN_PASSWORD_HASH: ${{ secrets.AUTHELIA_ADMIN_PASSWORD_HASH }}
   notify:
     name: Notify Discord
     needs: [changes, build-image, testing, Deploy]

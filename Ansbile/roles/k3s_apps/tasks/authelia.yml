@@ -1,0 +1,91 @@
+---
+# ── Authelia secrets ─────────────────────────────────────────────────────────
+# Authelia itself is an ArgoCD app (argocd-apps/network/authelia.yaml); its
+# secrets can't live in git, so this part creates them in the network
+# namespace:
+#   authelia-secrets  jwt / session / storage keys — generated once here and
+#                     never regenerated (a new storage key makes the DB
+#                     unreadable; a new session key logs everyone out)
+#   authelia-users    users_database.yml from templates/authelia-users.yml.j2;
+#                     the password is the argon2id hash in the CI secret
+#                     AUTHELIA_ADMIN_PASSWORD_HASH (never the password)
+- name: Create the network namespace for Authelia
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl create namespace {{ k3s_apps_authelia_namespace }} \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_authelia_ns
+  changed_when: "'created' in k3s_apps_authelia_ns.stdout"
+
+- name: Check for existing Authelia keys
+  ansible.builtin.command:
+    cmd: >
+      k3s kubectl get secret {{ k3s_apps_authelia_keys_secret }}
+      -n {{ k3s_apps_authelia_namespace }} -o name
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_authelia_keys_existing
+  failed_when: false
+  changed_when: false
+
+# 64 random bytes, hex — well above Authelia's minimums. Generated on the node
+# with openssl and never printed.
+- name: Generate and store the Authelia keys (first run only)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl create secret generic {{ k3s_apps_authelia_keys_secret }} \
+        --namespace={{ k3s_apps_authelia_namespace }} \
+        --from-literal=jwt="$(openssl rand -hex 64)" \
+        --from-literal=session="$(openssl rand -hex 64)" \
+        --from-literal=storage="$(openssl rand -hex 64)" \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  when: k3s_apps_authelia_keys_existing.rc != 0
+  changed_when: true
+  no_log: true
+
+- name: Warn that Authelia has no user yet
+  ansible.builtin.debug:
+    msg: >-
+      AUTHELIA_ADMIN_PASSWORD_HASH is not set, so the Authelia users file was
+      not created and the Authelia pod waits for it. Generate the hash with
+      `docker run --rm -it authelia/authelia:4 authelia crypto hash generate argon2`
+      and store the digest as that repo secret.
+  when: k3s_apps_authelia_admin_password_hash | length == 0
+
+- name: Render the Authelia users database
+  ansible.builtin.template:
+    src: authelia-users.yml.j2
+    dest: "{{ k3s_apps_authelia_users_tmp }}"
+    owner: root
+    group: root
+    mode: '0600'
+  when: k3s_apps_authelia_admin_password_hash | length > 0
+  no_log: true
+
+- name: Store the Authelia users database
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl create secret generic {{ k3s_apps_authelia_users_secret }} \
+        --namespace={{ k3s_apps_authelia_namespace }} \
+        --from-file=users_database.yml={{ k3s_apps_authelia_users_tmp }} \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_authelia_users_apply
+  changed_when: "'unchanged' not in k3s_apps_authelia_users_apply.stdout"
+  when: k3s_apps_authelia_admin_password_hash | length > 0
+
+- name: Remove the rendered Authelia users file
+  ansible.builtin.file:
+    path: "{{ k3s_apps_authelia_users_tmp }}"
+    state: absent

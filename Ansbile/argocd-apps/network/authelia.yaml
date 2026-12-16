@@ -1,0 +1,221 @@
+---
+# Authelia — single sign-on + 2FA (TOTP) in front of the LAN admin apps.
+# ingress-nginx asks it about every request to a protected Ingress
+# (auth-url annotation, roles/nginx_config); not logged in -> redirect to the
+# portal at https://auth.homelab.lan.
+#
+# Secrets are NOT here (ArgoCD syncs git): roles/k3s_apps (part authelia)
+# creates them in this namespace —
+#   authelia-secrets  jwt / session / storage-encryption keys, generated once
+#                     on the cluster (rotating storage-key would make the DB
+#                     unreadable, so they are never regenerated)
+#   authelia-users    users_database.yml, built from the CI secret
+#                     AUTHELIA_ADMIN_PASSWORD_HASH (argon2id hash, never the
+#                     password itself)
+# Until both exist the pod waits in CreateContainerConfigError.
+#
+# Needs nothing outside the cluster (namespace egress is DNS-only): users are
+# a file, storage is SQLite, and "emails" (the one-time code to register a
+# TOTP device) go to /config/notification.txt:
+#   kubectl -n network exec deploy/authelia -- cat /config/notification.txt
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: authelia
+  namespace: network
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: authelia-config
+  namespace: network
+spec:
+  # local-path binds the volume to the node the pod first runs on, hence the
+  # nodeSelector below.
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 256Mi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authelia-config
+  namespace: network
+data:
+  configuration.yml: |
+    # Secrets come from *_FILE environment variables (Deployment below).
+    theme: auto
+    server:
+      address: tcp://:9091/
+    log:
+      level: info
+    telemetry:
+      metrics:
+        enabled: true
+        address: tcp://:9959/metrics
+    # No internet from this namespace, so skip the NTP clock check (the node
+    # clocks are synced by chrony).
+    ntp:
+      disable_startup_check: true
+    totp:
+      issuer: Rami's Homelab
+    identity_validation:
+      reset_password:
+        jwt_lifespan: 5m
+    authentication_backend:
+      # No email to reset a forgotten password: edit the CI secret instead.
+      password_reset:
+        disable: true
+      file:
+        path: /secrets/users/users_database.yml
+        watch: true
+        password:
+          algorithm: argon2
+    access_control:
+      # Anything not listed is refused. Phase 2 of the rollout lists the
+      # protected apps; until then nothing points at Authelia but its portal.
+      default_policy: deny
+      rules:
+        - domain: '*.homelab.lan'
+          subject: 'group:admins'
+          policy: two_factor
+    session:
+      cookies:
+        - domain: homelab.lan
+          authelia_url: https://auth.homelab.lan
+          default_redirection_url: https://homarr.homelab.lan
+          expiration: 12h
+          inactivity: 2h
+          remember_me: 1M
+    regulation:
+      max_retries: 5
+      find_time: 2m
+      ban_time: 15m
+    storage:
+      local:
+        path: /config/db.sqlite3
+    notifier:
+      filesystem:
+        filename: /config/notification.txt
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authelia
+  namespace: network
+spec:
+  replicas: 1
+  # One writer on the SQLite DB.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: authelia
+  template:
+    metadata:
+      labels:
+        app: authelia
+    spec:
+      serviceAccountName: authelia
+      nodeSelector:
+        kubernetes.io/hostname: gateway-server
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: authelia
+          image: authelia/authelia:4
+          args: ["--config", "/etc/authelia/configuration.yml"]
+          env:
+            - name: TZ
+              value: Asia/Riyadh
+            - name: AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE
+              value: /secrets/keys/jwt
+            - name: AUTHELIA_SESSION_SECRET_FILE
+              value: /secrets/keys/session
+            - name: AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
+              value: /secrets/keys/storage
+          ports:
+            - name: http
+              containerPort: 9091
+            - name: metrics
+              containerPort: 9959
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            # Not read-only: Authelia writes /app/.healthcheck.env at every
+            # start (for the image's own healthcheck script; there is no
+            # setting to move it) and fails its startup checks if it can't.
+            # Tested: non-root + no capabilities + writable root starts fine.
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: configuration
+              mountPath: /etc/authelia
+              readOnly: true
+            - name: keys
+              mountPath: /secrets/keys
+              readOnly: true
+            - name: users
+              mountPath: /secrets/users
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: authelia-config
+        - name: configuration
+          configMap:
+            name: authelia-config
+        - name: keys
+          secret:
+            secretName: authelia-secrets
+        - name: users
+          secret:
+            secretName: authelia-users
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authelia
+  namespace: network
+spec:
+  selector:
+    app: authelia
+  ports:
+    - name: http
+      port: 9091
+      targetPort: http
+    - name: metrics
+      port: 9959
+      targetPort: metrics
