@@ -100,6 +100,13 @@ on:
         # Only the git-k3s job gets it: k3s_apps (part authelia) builds the
         # authelia-users Secret from it and skips that while it is unset.
         required: false
+      AUTHELIA_ADMIN_EMAIL:
+        # Admin's email: Authelia user + the Gmail account its mail is sent
+        # from. git-k3s job only.
+        required: false
+      AUTHELIA_SMTP_PASSWORD:
+        # Gmail app password for that account (SMTP). git-k3s job only.
+        required: false
       HOMARR_API_KEY:
         # Homarr API key (repo secret VAULT_HOMARR_API_KEY). Only the git-k3s
         # job gets it: k3s_apps applies the home board through Homarr's API
@@ -564,6 +571,8 @@ jobs:
           PVE_EXPORTER_TOKEN: ${{ secrets.PVE_EXPORTER_TOKEN }}
           # roles/k3s_apps (Authelia users file)
           AUTHELIA_ADMIN_PASSWORD_HASH: ${{ secrets.AUTHELIA_ADMIN_PASSWORD_HASH }}
+          AUTHELIA_ADMIN_EMAIL: ${{ secrets.AUTHELIA_ADMIN_EMAIL }}
+          AUTHELIA_SMTP_PASSWORD: ${{ secrets.AUTHELIA_SMTP_PASSWORD }}
         run: |
           [ -n "$TAGS" ] && echo "Only roles: $TAGS" || echo "Whole playbook"
           ansible-playbook -i Ansbile/inventory.ini Ansbile/git-k3s-server.yml --vault-password-file ~/.vault_pass ${TAGS:+--tags "$TAGS"}

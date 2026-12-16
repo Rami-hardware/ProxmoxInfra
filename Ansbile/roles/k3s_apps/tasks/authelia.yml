@@ -85,6 +85,39 @@
   changed_when: "'unchanged' not in k3s_apps_authelia_users_apply.stdout"
   when: k3s_apps_authelia_admin_password_hash | length > 0
 
+# Gmail SMTP login for Authelia's mails (one-time codes, new-device alerts).
+- name: Warn that Authelia can't send mail yet
+  ansible.builtin.debug:
+    msg: >-
+      AUTHELIA_ADMIN_EMAIL and/or AUTHELIA_SMTP_PASSWORD are not set, so the
+      authelia-notifier Secret was not created and the Authelia pod waits for
+      it. Store your Gmail address and a Gmail app password as those repo secrets.
+  when: k3s_apps_authelia_admin_email | length == 0 or k3s_apps_authelia_smtp_password | length == 0
+
+- name: Store the Authelia mail (SMTP) login
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl create secret generic {{ k3s_apps_authelia_notifier_secret }} \
+        --namespace={{ k3s_apps_authelia_namespace }} \
+        --from-literal=username="$SMTP_USER" \
+        --from-literal=sender="$SMTP_SENDER" \
+        --from-literal=password="$SMTP_PASSWORD" \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+    SMTP_USER: "{{ k3s_apps_authelia_admin_email }}"
+    SMTP_SENDER: "{{ k3s_apps_authelia_mail_sender_name }} <{{ k3s_apps_authelia_admin_email }}>"
+    # Gmail shows app passwords in groups of four; spaces are not part of it.
+    SMTP_PASSWORD: "{{ k3s_apps_authelia_smtp_password | replace(' ', '') }}"
+  register: k3s_apps_authelia_notifier_apply
+  changed_when: "'unchanged' not in k3s_apps_authelia_notifier_apply.stdout"
+  when:
+    - k3s_apps_authelia_admin_email | length > 0
+    - k3s_apps_authelia_smtp_password | length > 0
+  no_log: true
+
 - name: Remove the rendered Authelia users file
   ansible.builtin.file:
     path: "{{ k3s_apps_authelia_users_tmp }}"

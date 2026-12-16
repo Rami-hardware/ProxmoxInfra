@@ -197,6 +197,8 @@ jobs:
       RUNNER_ADMIN_TOKEN: ${{ secrets.RUNNER_ADMIN_TOKEN }}
       HOMARR_API_KEY: ${{ secrets.VAULT_HOMARR_API_KEY }}
       AUTHELIA_ADMIN_PASSWORD_HASH: ${{ secrets.AUTHELIA_ADMIN_PASSWORD_HASH }}
+      AUTHELIA_ADMIN_EMAIL: ${{ secrets.AUTHELIA_ADMIN_EMAIL }}
+      AUTHELIA_SMTP_PASSWORD: ${{ secrets.AUTHELIA_SMTP_PASSWORD }}
   notify:
     name: Notify Discord
     needs: [changes, build-image, testing, Deploy]

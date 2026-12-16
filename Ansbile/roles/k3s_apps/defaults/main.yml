@@ -146,6 +146,14 @@ k3s_apps_authelia_users_tmp: /root/.authelia-users.yml
 k3s_apps_authelia_admin_user: rami
 k3s_apps_authelia_admin_displayname: Rami
 k3s_apps_authelia_admin_password_hash: "{{ lookup('env', 'AUTHELIA_ADMIN_PASSWORD_HASH') | default('', true) }}"
+# Mail: the admin's real address (also the Gmail account mail is sent from)
+# and a Gmail app password — CI secrets AUTHELIA_ADMIN_EMAIL /
+# AUTHELIA_SMTP_PASSWORD, never in git. Without them the notifier Secret
+# isn't created and the Authelia pod waits for it.
+k3s_apps_authelia_admin_email: "{{ lookup('env', 'AUTHELIA_ADMIN_EMAIL') | default('', true) }}"
+k3s_apps_authelia_smtp_password: "{{ lookup('env', 'AUTHELIA_SMTP_PASSWORD') | default('', true) }}"
+k3s_apps_authelia_notifier_secret: authelia-notifier
+k3s_apps_authelia_mail_sender_name: "Rami's Homelab"
 
 # ── Intel GPU device plugin ───────────────────────────────────────────────────
 # Hands the media node's Arc GPU (i915) to pods as the resource
