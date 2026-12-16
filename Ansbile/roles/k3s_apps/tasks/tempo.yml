@@ -30,7 +30,9 @@
       profile: ambient
       nodeSelector:
         kubernetes.io/hostname: git-k3s-server
+      hub: "{{ k3s_apps_istio_hub }}"
       global:
+        hub: "{{ k3s_apps_istio_hub }}"
         proxy:
           resources:
             requests:

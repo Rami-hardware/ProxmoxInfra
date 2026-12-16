@@ -1,7 +1,7 @@
 ---
 # ── Istio service mesh via Helm ───────────────────────────────────────────────
-# Istio charts come from the OCI registry: the old HTTP repo
-# (istio-release.storage.googleapis.com) answers 403 since 2026-12. Drop it so
+# Istio charts come from the OCI registry (k3s_apps_istio_chart_repo): the old
+# HTTP repo (istio-release.storage.googleapis.com) answers 403. Drop it so
 # `helm repo update` stops serving its stale index.
 - name: Remove legacy Istio Helm repo
   ansible.builtin.command:

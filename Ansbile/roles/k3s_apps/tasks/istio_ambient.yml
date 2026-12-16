@@ -30,7 +30,9 @@
     release_namespace: istio-system
     release_values:
       profile: ambient
+      hub: "{{ k3s_apps_istio_hub }}"
       global:
+        hub: "{{ k3s_apps_istio_hub }}"
         platform: k3s
       resources:
         requests:
@@ -53,7 +55,9 @@
     release_namespace: istio-system
     release_values:
       profile: ambient
+      hub: "{{ k3s_apps_istio_hub }}"
       global:
+        hub: "{{ k3s_apps_istio_hub }}"
         platform: k3s
       resources:
         requests:
