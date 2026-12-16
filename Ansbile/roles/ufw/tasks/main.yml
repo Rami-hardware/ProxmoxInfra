@@ -64,6 +64,26 @@
     comment: prometheus scrape
   loop: "{{ ufw_prometheus_ports | default([]) }}"
 
+# Backend ports only ingress-nginx (hostNetwork, so the node's LAN IP) may
+# reach — UIs whose login is Authelia at the ingress. Open rules for them (any
+# protocol, from older runs) are deleted, as are those for ufw_removed_ports.
+- name: Remove open rules for ingress-only and retired ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.0 | string }}"
+    proto: "{{ item.1 }}"
+    delete: true
+  loop: "{{ (ufw_ingress_only_ports | default([]) + ufw_removed_ports | default([])) | product(['tcp', 'udp', 'any']) | list }}"
+
+- name: Allow the ingress-nginx nodes to reach ingress-only ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.1 }}"
+    proto: tcp
+    src: "{{ hostvars[item.0]['ansible_host'] }}"
+    comment: ingress-nginx
+  loop: "{{ ufw_ingress_nodes | default([]) | product(ufw_ingress_only_ports | default([])) | list }}"
+
 # Promtail's metrics port, open to anyone; Promtail was replaced by Alloy.
 - name: Remove the old Promtail port rules
   community.general.ufw:

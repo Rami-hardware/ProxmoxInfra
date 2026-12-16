@@ -2,7 +2,18 @@ service_tcp_ports:
   - 53     # AdGuard DNS
   - 80     # HTTP
   - 443    # HTTPS
+
+# Reachable only from the ingress-nginx nodes (k3s_apps_ingress_nodes), see
+# roles/ufw: the AdGuard UI has no login of its own, Authelia in front of
+# adguard.homelab.lan is the only way in.
+ufw_ingress_only_ports:
   - 8081   # AdGuard UI
+ufw_ingress_nodes:
+  - git-k3s-server
+  - monitoring-server
+# Open rules deleted on every run (nothing listens there any more).
+ufw_removed_ports:
+  - 3000   # old Grafana NodePort rule
 
 # Reachable only from Prometheus (monitoring-server), see roles/ufw.
 ufw_prometheus_ports:

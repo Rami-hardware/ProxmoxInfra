@@ -81,6 +81,11 @@ spec:
               value: "1000"
             - name: PGID
               value: "1000"
+            # Login is Authelia's (ingress forward auth); the Service is
+            # ClusterIP, so nothing reaches the UI around it. The API key
+            # still guards /api for the other apps.
+            - name: PROWLARR__AUTH__METHOD
+              value: "External"
           volumeMounts:
             - name: config
               mountPath: /config
