@@ -463,6 +463,7 @@ prometheus_scrape_jobs:
       - "https://argocd.homelab.lan"
       - "https://tracearr.homelab.lan"
       - "https://homarr.homelab.lan"
+      - "https://auth.homelab.lan"
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
