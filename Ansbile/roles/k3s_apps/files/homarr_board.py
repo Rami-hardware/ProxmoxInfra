@@ -22,7 +22,10 @@ and a breakpoint (the minimum window width it applies from; Homarr uses the
 largest breakpoint that fits). They are matched by name. Sections and items
 give a position per layout in "at": {"<layout name>": {x, y, w, h}}; an item
 with no position for a layout is not shown there. A plain x/y/w/h applies to
-the first layout only.
+the first layout only. Homarr's save only updates the positions an existing
+item already has (and a new layout copies every item into it), so an item
+whose set of layouts changes is recreated: saved once without it, then with
+it. A dynamic section must be placed in every layout.
 
 Section and item IDs are derived from the board name and the keys in the
 definition, so they stay stable across runs. Apps that are not in the
@@ -189,12 +192,14 @@ def stable_id(board_name, kind, key):
     return f"{board_name}-{kind}-{key}"[:64]
 
 
-def positions(obj, layout_ids, default_layout):
+def positions(obj, layout_ids, default_layout, every_layout=False):
     """[(layout_id, {x, y, w, h})] for every layout the object is placed in."""
     at = obj.get("at") or {default_layout: {k: obj[k] for k in ("x", "y", "w", "h")}}
     unknown = set(at) - set(layout_ids)
     if unknown:
         sys.exit(f"{obj['key']}: position for unknown layout(s) {sorted(unknown)}")
+    if every_layout and set(at) != set(layout_ids):
+        sys.exit(f"{obj['key']}: a box needs a position in every layout {sorted(layout_ids)}")
     return [(layout_ids[name], pos) for name, pos in at.items()]
 
 
@@ -214,7 +219,7 @@ def desired_sections(board_name, sections, layout_ids, default_layout):
                     "parentSectionId": stable_id(board_name, "s", sec["parent"]),
                     "xOffset": pos["x"], "yOffset": pos["y"],
                     "width": pos["w"], "height": pos["h"],
-                } for layout_id, pos in positions(sec, layout_ids, default_layout)],
+                } for layout_id, pos in positions(sec, layout_ids, default_layout, every_layout=True)],
             })
             continue
         item = {"id": sid, "kind": sec["kind"], "yOffset": sec["y"], "xOffset": 0}
@@ -291,6 +296,14 @@ def main():
     sections = desired_sections(name, spec["sections"], layout_ids, default_layout)
     items = desired_items(name, spec["items"], layout_ids, default_layout, app_ids, integration_ids)
     if normalize(sections, items) != normalize(board["sections"], board["items"]):
+        def layout_set(obj):
+            return {lay["layoutId"] for lay in obj["layouts"]}
+        live = {i["id"]: i for i in board["items"]}
+        stale = {i["id"] for i in items if i["id"] in live and layout_set(live[i["id"]]) != layout_set(i)}
+        if stale:
+            trpc_mutate("board.saveBoard", {"id": board["id"], "sections": sections,
+                                            "items": [i for i in items if i["id"] not in stale]})
+            actions.append("recreated (layouts changed): " + ", ".join(sorted(s[len(name) + 3:] for s in stale)))
         trpc_mutate("board.saveBoard", {"id": board["id"], "sections": sections, "items": items})
         actions.append(f"board content saved ({len(sections)} sections, {len(items)} items)")
 
