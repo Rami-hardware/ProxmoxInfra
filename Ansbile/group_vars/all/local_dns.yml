@@ -29,6 +29,7 @@ local_dns_lan_names:
   - sonarr
   - tempo
   - tracearr
+  - vault
 
 # Split-horizon for the public domain: LAN clients reach these apps directly
 # instead of through Cloudflare. AdGuard uses a *.darkestserver.com wildcard

@@ -65,9 +65,16 @@ check_ingress() {
   # Every Ingress host, straight at ingress-nginx. 5xx or no answer = down;
   # anything else (200, a login redirect, Tempo's 404 on /) means the route
   # and the backend answer.
-  local h code curl_status bad=0
-  while IFS= read -r h; do
+  # A host whose backend Service doesn't exist yet is skipped: nginx_config
+  # deploys a new app's Ingress from any branch, but ArgoCD creates its
+  # Service only from main, so on staging the new route has no backend yet.
+  local h ns svc code curl_status bad=0
+  while IFS=$'\t' read -r h ns svc; do
     [ -n "$h" ] || continue
+    if [ -n "$svc" ] && ! kubectl get service -n "$ns" "$svc" >/dev/null 2>&1; then
+      echo "https://$h/ → skipped: Service $ns/$svc not deployed yet (ArgoCD syncs main)" >&2
+      continue
+    fi
     code=$(curl -sk -o /dev/null --max-time 10 --resolve "$h:443:$INGRESS_IP" -w '%{http_code}' "https://$h/")
     curl_status=$?
     if [ "$curl_status" -ne 0 ]; then
@@ -80,7 +87,7 @@ check_ingress() {
       echo "https://$h/ → $code"
       bad=1
     fi
-  done < <(kubectl get ingress -A -o json | jq -r '.items[]?.spec.rules[]?.host // empty' | sort -u)
+  done < <(kubectl get ingress -A -o json | jq -r '.items[] | .metadata.namespace as $ns | .spec.rules[]? | select(.host) | [.host, $ns, (.http.paths[0].backend.service.name // "")] | @tsv' | sort -u)
   return $bad
 }
 

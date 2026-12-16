@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - adguard-home.yaml
   - authelia.yaml
+  - vaultwarden.yaml
   - networkpolicy.yaml
 
 # The config is a generated ConfigMap: its name gets a content hash, so a
@@ -27,3 +28,6 @@ images:
   # .argocd-source-network.yaml): a new major can change the config schema.
   - name: authelia/authelia
     newTag: "4"
+  # Digest of `latest` pinned by Image Updater.
+  - name: vaultwarden/server
+    newTag: latest

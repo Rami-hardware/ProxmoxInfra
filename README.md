@@ -74,8 +74,9 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 | Bazarr | <https://bazarr.homelab.lan> | Subtitles (GPU ffmpeg for sync) |
 | qBittorrent | <https://qbittorrent.homelab.lan> | BitTorrent port 6881 open to the internet |
 | Tracearr | <https://tracearr.homelab.lan> | Playback tracking (TimescaleDB pg18 + Redis 8); login via Authelia OIDC |
-| Authelia | <https://auth.homelab.lan> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`); also the OIDC provider for Argo CD, Homarr, Tracearr (clients in `argocd-apps/network/authelia/configuration.yml`) |
+| Authelia | <https://auth.homelab.lan> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`); also the OIDC provider for Argo CD, Homarr, Tracearr, Vaultwarden (clients in `argocd-apps/network/authelia/configuration.yml`) |
 | Homarr | <https://homarr.homelab.lan> | Dashboard (ArgoCD app `homarr-app.yaml`: upstream Helm chart, values inline); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted; login only via Authelia OIDC |
+| Vaultwarden | <https://vault.homelab.lan> | Password manager (Bitwarden apps/extensions, LAN only; ArgoCD app in `network`). Login only via Authelia OIDC (SSO_ONLY); the master password still encrypts the vault. No forward auth on the Ingress (the apps call its API directly); `/admin` off |
 | FlareSolverr, Scraparr | — | Cloudflare challenge solver; *arr metrics exporter |
 
 ### Monitoring — `monitoring` namespace (monitoring-server)
@@ -117,7 +118,7 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
   keep NodePorts for scripts and CI. The apps' own logins are off: the *arr
   apps use `External` auth, Bazarr has none, qBittorrent trusts the pod
   network, Grafana takes Authelia's `Remote-User` header, AdGuard has no
-  users; Argo CD, Homarr and Tracearr log in through Authelia's OIDC
+  users; Argo CD, Homarr, Tracearr and Vaultwarden log in through Authelia's OIDC
   provider. Break-glass: Proxmox `root@pam` and the
   ArgoCD `admin` account.
 - **SSH**: key-only everywhere (`roles/common`). Separate keys per consumer

@@ -119,3 +119,14 @@ identity_providers:
           - https://tracearr.homelab.lan/api/v1/auth/callback/oidc
         scopes: [openid, profile, email]
         token_endpoint_auth_method: client_secret_post
+      # Vaultwarden keeps its own session after login, so no offline_access.
+      - client_id: vaultwarden
+        client_name: Vaultwarden
+        client_secret: '{{ secret "/secrets/oidc/client_vaultwarden_hash" }}'
+        authorization_policy: two_factor
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://vault.homelab.lan/identity/connect/oidc-signin
+        scopes: [openid, profile, email]
+        token_endpoint_auth_method: client_secret_basic
