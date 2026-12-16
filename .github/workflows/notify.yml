@@ -54,16 +54,16 @@ jobs:
             STATUS="❌ Failed"; COLOR=15158332
           fi
 
-          # Truncate + JSON-escape commit message (handles quotes, newlines, etc.)
-          MSG=$(printf '%s' "${COMMIT_MSG:-no message}" | head -c 200 \
-                | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')
+          # Subject line only: Discord rejects (400) an embed field over 1024
+          # characters, and a commit body easily is. jq escapes it.
+          MSG=$(printf '%s\n' "${COMMIT_MSG:-no message}" | head -n 1 | cut -c 1-1000)
 
           jq -n \
             --arg title "$STATUS — Homelab CI/CD" --arg url "$RUN_URL" \
             --arg branch "\`$BRANCH\`" --arg actor "$ACTOR" \
             --arg commit "\`${COMMIT:0:7}\`" --arg build "$BUILD_RESULT" \
             --arg testing "$TESTING_RESULT" --arg deploy "$DEPLOY_RESULT" \
-            --arg message "${COMMIT_MSG:-no message}" --argjson color "$COLOR" \
+            --arg message "$MSG" --argjson color "$COLOR" \
             '{embeds:[{title:$title,url:$url,color:$color,fields:[
               {name:"Branch",value:$branch,inline:true},
               {name:"Author",value:$actor,inline:true},
