@@ -9,6 +9,13 @@ nginx_config_admin_clients:
 # Admin clients + the pod network (blackbox-exporter probes these URLs).
 nginx_config_admin_source_ranges: "{{ nginx_config_admin_clients + ['10.42.0.0/16'] }}"
 
+# Authelia forward auth (routes with `auth: true` in nginx_services_local):
+# ingress-nginx asks this endpoint about every request (cluster DNS — the
+# controller runs with ClusterFirstWithHostNet); not signed in -> redirect to
+# the portal, then back. Authelia: argocd-apps/network/authelia.yaml.
+nginx_config_authelia_url: "http://authelia.network.svc.cluster.local:9091/api/authz/auth-request"
+nginx_config_authelia_portal: "https://auth.homelab.lan"
+
 # Image of the ca-cert pod (serves the local CA at http://ca.homelab.lan).
 # renovate: datasource=docker depName=nginx
 nginx_config_ca_nginx_version: "1.31.4-alpine"

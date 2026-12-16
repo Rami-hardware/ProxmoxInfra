@@ -39,6 +39,9 @@ nginx_services:
 
 # Admin UIs (AdGuard etc.) never go in nginx_services: it is published to the
 # internet through the Cloudflare Tunnel. They live in nginx_services_local.
+# `auth: true` puts a route behind Authelia (SSO + TOTP, auth.homelab.lan).
+# Every LAN admin app has it; Jellyfin and Seerr don't (their TV/phone apps
+# can't do a web login), nor does the portal itself.
 nginx_services_local:
   - name: jellyfin
     namespace: media
@@ -57,33 +60,33 @@ nginx_services_local:
   - name: radarr
     port: 7878
     namespace: media
-    auth: false
+    auth: true
 
   - name: sonarr
     port: 8989
     namespace: media
-    auth: false
+    auth: true
 
   - name: prowlarr
     port: 9696
     namespace: media
-    auth: false
+    auth: true
 
   - name: bazarr
     port: 6767
     namespace: media
-    auth: false
+    auth: true
 
   - name: qbittorrent
     port: 8080
     disable_buffering: true
     namespace: media
-    auth: false
+    auth: true
 
   - name: homarr
     port: 7575
     namespace: media
-    auth: false
+    auth: true
 
   # Authelia login portal (argocd-apps/network/authelia.yaml). Never behind
   # auth itself.
@@ -97,28 +100,30 @@ nginx_services_local:
     port: 8081
     namespace: network
     k8s_service: adguard-home
-    auth: false
+    auth: true
 
   - name: grafana
     port: 3000
     namespace: monitoring
-    auth: false
+    auth: true
 
   - name: alertmanager
     port: 9093
     namespace: monitoring
     admin_only: true
+    auth: true
 
   - name: prometheus
     port: 9090
     namespace: monitoring
     admin_only: true
+    auth: true
 
   - name: server
     ip: 192.168.10.250
     port: 8006
     namespace: network
-    auth: false
+    auth: true
     backend_protocol: HTTPS
 
   - name: tempo
@@ -126,14 +131,15 @@ nginx_services_local:
     port: 3200
     namespace: istio-system
     admin_only: true
+    auth: true
 
   - name: argocd
     service: argocd-server
     port: 80
     namespace: argocd
-    auth: false
+    auth: true
 
   - name: tracearr
     port: 3000
     namespace: media
-    auth: false
+    auth: true

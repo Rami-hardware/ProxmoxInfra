@@ -142,6 +142,15 @@ metadata:
 {% if svc.backend_protocol | default(false) %}
     nginx.ingress.kubernetes.io/backend-protocol: "{{ svc.backend_protocol }}"
 {% endif %}
+{% if svc.auth | default(false) %}
+    # Behind Authelia: every request is checked first; not signed in ->
+    # redirect to the portal and back. The user/groups reach the app as
+    # Remote-* headers.
+    nginx.ingress.kubernetes.io/auth-url: "{{ nginx_config_authelia_url }}"
+    nginx.ingress.kubernetes.io/auth-method: GET
+    nginx.ingress.kubernetes.io/auth-signin: "{{ nginx_config_authelia_portal }}?rm=$request_method"
+    nginx.ingress.kubernetes.io/auth-response-headers: "Remote-User,Remote-Groups,Remote-Email,Remote-Name"
+{% endif %}
 {% if svc.admin_only | default(false) %}
     # No login of its own: only admin machines, the lab hosts and pods
     # (blackbox probes) — 403 for the rest of the LAN.
