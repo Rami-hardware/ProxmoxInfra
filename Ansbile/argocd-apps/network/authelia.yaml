@@ -121,6 +121,10 @@ spec:
         app: authelia
     spec:
       serviceAccountName: authelia
+      # Kubernetes would inject AUTHELIA_PORT=tcp://…, AUTHELIA_SERVICE_HOST…
+      # for the Service named "authelia"; Authelia reads every AUTHELIA_* var
+      # as config, sees the old server.host/port keys and refuses to start.
+      enableServiceLinks: false
       nodeSelector:
         kubernetes.io/hostname: gateway-server
       securityContext:
