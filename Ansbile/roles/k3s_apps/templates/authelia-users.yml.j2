@@ -1,12 +1,13 @@
 ---
 # Authelia file user backend — rendered by roles/k3s_apps (tasks/authelia.yml)
 # into the authelia-users Secret. The password is an argon2id hash from the CI
-# secret AUTHELIA_ADMIN_PASSWORD_HASH, never the password itself.
+# secret AUTHELIA_ADMIN_PASSWORD_HASH, never the password itself; the email
+# from AUTHELIA_ADMIN_EMAIL.
 users:
   {{ k3s_apps_authelia_admin_user }}:
     disabled: false
     displayname: "{{ k3s_apps_authelia_admin_displayname }}"
     password: "{{ k3s_apps_authelia_admin_password_hash }}"
-    email: "{{ k3s_apps_authelia_admin_user }}@{{ local_dns_lan_domain }}"
+    email: "{{ k3s_apps_authelia_admin_email | default(k3s_apps_authelia_admin_user ~ '@' ~ local_dns_lan_domain, true) }}"
     groups:
       - admins

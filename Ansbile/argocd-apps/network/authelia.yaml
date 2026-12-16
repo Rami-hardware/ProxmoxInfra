@@ -9,15 +9,18 @@
 #   authelia-secrets  jwt / session / storage-encryption keys, generated once
 #                     on the cluster (rotating storage-key would make the DB
 #                     unreadable, so they are never regenerated)
-#   authelia-users    users_database.yml, built from the CI secret
+#   authelia-users    users_database.yml, built from the CI secrets
 #                     AUTHELIA_ADMIN_PASSWORD_HASH (argon2id hash, never the
-#                     password itself)
-# Until both exist the pod waits in CreateContainerConfigError.
+#                     password itself) and AUTHELIA_ADMIN_EMAIL
+#   authelia-notifier Gmail SMTP login (address + app password) from the CI
+#                     secrets AUTHELIA_ADMIN_EMAIL / AUTHELIA_SMTP_PASSWORD;
+#                     the address never appears in git
+# Until they exist the pod waits in CreateContainerConfigError.
 #
-# Needs nothing outside the cluster (namespace egress is DNS-only): users are
-# a file, storage is SQLite, and "emails" (the one-time code to register a
-# TOTP device) go to /config/notification.txt:
-#   kubectl -n network exec deploy/authelia -- cat /config/notification.txt
+# Users are a file and storage is SQLite. The only traffic leaving the cluster
+# is mail: one-time codes (registering a TOTP device) and new-device alerts go
+# out through Gmail (smtp.gmail.com:587, STARTTLS) — see the egress policy at
+# the end; everything else from this namespace stays DNS-only.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -98,9 +101,17 @@ data:
     storage:
       local:
         path: /config/db.sqlite3
+    # Username, sender and password come from the authelia-notifier Secret
+    # (env vars below), so the address isn't in git.
     notifier:
-      filesystem:
-        filename: /config/notification.txt
+      # Don't block startup on Gmail: if it is unreachable Authelia still
+      # starts and logins keep working (only new mails wait).
+      disable_startup_check: true
+      smtp:
+        address: submission://smtp.gmail.com:587
+        subject: "[Rami's Homelab] {title}"
+        tls:
+          server_name: smtp.gmail.com
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -147,6 +158,18 @@ spec:
               value: /secrets/keys/session
             - name: AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
               value: /secrets/keys/storage
+            - name: AUTHELIA_NOTIFIER_SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: authelia-notifier
+                  key: username
+            - name: AUTHELIA_NOTIFIER_SMTP_SENDER
+              valueFrom:
+                secretKeyRef:
+                  name: authelia-notifier
+                  key: sender
+            - name: AUTHELIA_NOTIFIER_SMTP_PASSWORD_FILE
+              value: /secrets/notifier/password
           ports:
             - name: http
               containerPort: 9091
@@ -190,6 +213,9 @@ spec:
             - name: users
               mountPath: /secrets/users
               readOnly: true
+            - name: notifier
+              mountPath: /secrets/notifier
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -205,6 +231,12 @@ spec:
         - name: users
           secret:
             secretName: authelia-users
+        - name: notifier
+          secret:
+            secretName: authelia-notifier
+            items:
+              - key: password
+                path: password
         - name: tmp
           emptyDir: {}
 ---
@@ -223,3 +255,31 @@ spec:
     - name: metrics
       port: 9959
       targetPort: metrics
+---
+# Mail is the only traffic Authelia sends out of the cluster: SMTP submission
+# (587) to the internet, never to private ranges. The namespace default
+# (networkpolicy.yaml) stays DNS-only; NetworkPolicies add up.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: authelia-egress-smtp
+  namespace: network
+spec:
+  podSelector:
+    matchLabels:
+      app: authelia
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 587
