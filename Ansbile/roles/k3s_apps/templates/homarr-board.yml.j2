@@ -18,8 +18,8 @@
 #      |   | Infra (5)   | Monit (3)|           |      y5 | Infra   |  2 tile rows
 #   y4 +---+-------------+----------+-----------+      y8 | Monit   |
 #      | Servers & CI: | Grafana    | Grafana   |     y10 | Proxmox |
-#      | Proxmox health| memory     | CPU       |     y13 | news    |
-#   y7 +---------------+------------+-----------+     y17 +---------+
+#      | Proxmox health| memory     | CPU       |     y14 | news    |
+#   y7 +---------------+------------+-----------+     y18 +---------+
 #
 # A box is one row taller than the app tiles in it: its title and padding
 # take part of a row, and Homarr clips (desktop: stretches) a box whose tile
@@ -152,7 +152,7 @@ sections:
     parent: main
     at:
       Base: {x: 0, y: 4, w: 16, h: 3}
-      Mobile: {x: 0, y: 10, w: 4, h: 3}
+      Mobile: {x: 0, y: 10, w: 4, h: 4}
 
 items:
   - key: clock
@@ -190,7 +190,7 @@ items:
     section: main
     at:
       Base: {x: 11, y: 0, w: 5, h: 4}
-      Mobile: {x: 0, y: 13, w: 4, h: 4}
+      Mobile: {x: 0, y: 14, w: 4, h: 4}
     options:
       feedUrls: {{ k3s_apps_homarr_news_feeds | to_json }}
       maximumAmountPosts: 30
