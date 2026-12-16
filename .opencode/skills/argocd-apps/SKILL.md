@@ -10,7 +10,7 @@ App changes here do NOT need CI — ArgoCD polls and syncs automatically (self-h
 Top-level `media-app.yaml` / `monitoring-app.yaml` / `network-app.yaml` are the Application CRs (Image Updater annotations, `targetRevision: main`). Per-namespace dir (`media/`, `monitoring/`, `network/`):
 
 - `kustomization.yaml` — `resources:` list + `images:` block with `newTag` (the Image Updater write-back target).
-- One plain multi-doc YAML per app (Namespace + PV + PVC + Deployment + Service/NodePort pattern — see `jellyfin.yaml`).
+- One plain multi-doc YAML per app (Namespace + PV + PVC + Deployment + Service pattern — see `jellyfin.yaml`). Admin UIs behind Authelia (`auth: true` in `nginx_services_local`) get a ClusterIP Service, never a NodePort: a NodePort skips the login.
 - To add an app: create its YAML, list it in that dir's `kustomization.yaml`.
 
 Excluded from ansible-lint via root `.ansible-lint` (`exclude_paths: [Ansbile/argocd-apps/]`).

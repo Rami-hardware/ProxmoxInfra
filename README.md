@@ -111,6 +111,11 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
   alert-forwarder, and the Prometheus/Alertmanager/Tempo ingresses) accept the
   home LAN `192.168.10.0/24` only — never the tunnel or a VPN range. `media`
   egress cannot reach the LAN.
+- **Login**: the LAN admin UIs (`*.homelab.lan`, except Jellyfin and Seerr)
+  sit behind Authelia (password + TOTP/WebAuthn). Their Services are ClusterIP,
+  so no `IP:port` skips the login; Prometheus `:9090` and Alertmanager `:9093`
+  keep NodePorts for scripts and CI. Break-glass: Proxmox `root@pam` and the
+  ArgoCD `admin` account.
 - **SSH**: key-only everywhere (`roles/common`). Separate keys per consumer
   (`roles/ssh_access`): the owner's, and CI's — which is also ArgoCD's GitHub
   deploy key. Host keys are pinned in `.github/ssh_known_hosts`.

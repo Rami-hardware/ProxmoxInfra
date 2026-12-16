@@ -125,11 +125,10 @@ metadata:
   name: bazarr
   namespace: media
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: bazarr
   ports:
     - name: http
       port: 6767
       targetPort: 6767
-      nodePort: 6767

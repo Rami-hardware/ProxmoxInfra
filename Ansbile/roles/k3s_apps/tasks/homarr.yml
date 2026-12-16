@@ -77,7 +77,8 @@
 
 # ── Home board (dashboard as code) ───────────────────────────────────────────
 # templates/homarr-board.yml.j2 is the board; files/homarr_board.py applies it
-# through Homarr's API, over the NodePort (plain HTTP on the LAN, no CA needed).
+# through Homarr's API, over the Service's ClusterIP from this node (plain
+# HTTP inside the cluster, no CA and no Authelia in the way).
 # The script saves only what differs from git and prints what it did.
 - name: Warn that the Homarr board is not managed without an API key
   ansible.builtin.debug:
@@ -135,6 +136,16 @@
         - k3s_apps_homarr_pve_token | length > 0
         - k3s_apps_homarr_pve_ca_current.stdout | trim != lookup('ansible.builtin.file', k3s_apps_homarr_pve_ca) | trim
 
+    - name: Read the Homarr Service address
+      ansible.builtin.command:
+        cmd: >-
+          k3s kubectl -n {{ k3s_apps_homarr_namespace }} get service homarr
+          -o jsonpath={.spec.clusterIP}
+      environment:
+        KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+      register: k3s_apps_homarr_cluster_ip
+      changed_when: false
+
     - name: Render the Homarr board definition
       ansible.builtin.copy:
         content: "{{ lookup('ansible.builtin.template', 'homarr-board.yml.j2') | from_yaml | to_nice_json }}\n"
@@ -149,7 +160,7 @@
           python3 {{ k3s_apps_homarr_board_dir }}/homarr_board.py
           {{ k3s_apps_homarr_board_dir }}/board.json
       environment:
-        HOMARR_URL: "http://{{ hostvars[k3s_apps_homarr_node]['ansible_host'] }}:{{ k3s_apps_homarr_node_port }}"
+        HOMARR_URL: "http://{{ k3s_apps_homarr_cluster_ip.stdout | trim }}:7575"
         HOMARR_API_KEY: "{{ k3s_apps_homarr_api_key }}"
         # Read by the script for the Proxmox integration's secret; never
         # written to board.json.

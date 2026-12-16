@@ -127,11 +127,10 @@ metadata:
   name: qbittorrent
   namespace: media
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: qbittorrent
   ports:
     - name: http
       port: 8080
       targetPort: 8080
-      nodePort: 8080

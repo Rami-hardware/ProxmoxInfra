@@ -115,11 +115,10 @@ metadata:
   name: sonarr
   namespace: media
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: sonarr
   ports:
     - name: http
       port: 8989
       targetPort: 8989
-      nodePort: 8989

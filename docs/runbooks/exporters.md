@@ -11,7 +11,7 @@ BlackboxExporterDown
   minutes) and node-exporter's NVMe collector (`nvme_*`). SmartDataStale = that
   collector stopped, so the disk alerts are blind until it runs again.
 - ZFS: `zpool status tank`, `zpool list` on the host. DEGRADED = act now.
-- qBittorrent: Web UI at 192.168.10.201:8080; stalled downloads usually mean
+- qBittorrent: Web UI at https://qbittorrent.homelab.lan (Authelia login); stalled downloads usually mean
   dead torrents or tracker/network issues (check port forwarding).
 - scraparr: per-arr health — Sonarr/Radarr queues are app-side
   (Activity > Queue); Prowlarr indexer failures = indexers rate-limiting you.
