@@ -75,6 +75,40 @@
     HELM_REPOSITORY_CACHE: /etc/helm/cache
     HELM_PLUGINS: "{{ k3s_apps_helm_plugins_dir }}"
 
+# Homarr calls https://auth.homelab.lan (OIDC login) and needs the internal
+# CA: NODE_EXTRA_CA_CERTS points at this file on its volume. Node reads it
+# only at start, hence the restart when it changes.
+- name: Read the internal CA Homarr currently trusts
+  ansible.builtin.command:
+    cmd: >-
+      k3s kubectl -n {{ k3s_apps_homarr_namespace }} exec deploy/homarr --
+      cat /appdata/trusted-certificates/homelab-ca.crt
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  register: k3s_apps_homarr_homelab_ca_current
+  changed_when: false
+  failed_when: false
+
+- name: Read the internal CA
+  ansible.builtin.slurp:
+    src: "{{ k3s_apps_homelab_ca_file }}"
+  register: k3s_apps_homarr_homelab_ca
+
+- name: Install the internal CA into Homarr and restart it
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl -n {{ k3s_apps_homarr_namespace }} exec -i deploy/homarr -- \
+        sh -c 'mkdir -p /appdata/trusted-certificates && cat > /appdata/trusted-certificates/homelab-ca.crt' \
+        < {{ k3s_apps_homelab_ca_file }}
+      k3s kubectl -n {{ k3s_apps_homarr_namespace }} rollout restart deployment/homarr
+      k3s kubectl -n {{ k3s_apps_homarr_namespace }} rollout status deployment/homarr --timeout=180s
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  changed_when: true
+  when: k3s_apps_homarr_homelab_ca_current.stdout | trim != k3s_apps_homarr_homelab_ca.content | b64decode | trim
+
 # ── Home board (dashboard as code) ───────────────────────────────────────────
 # templates/homarr-board.yml.j2 is the board; files/homarr_board.py applies it
 # through Homarr's API, over the Service's ClusterIP from this node (plain

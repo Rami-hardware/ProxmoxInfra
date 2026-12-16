@@ -89,3 +89,55 @@ spec:
       ports:
         - protocol: TCP
           port: 8006
+---
+# Homarr and Tracearr sign in through Authelia's OIDC provider, and the
+# server side of that (discovery, token, userinfo) calls
+# https://auth.homelab.lan: the ingress-nginx VIP, which kube-proxy hands to
+# the hostNetwork controllers on git-k3s-server and monitoring-server. Only
+# 443 on those three addresses. Authelia still asks these pods to log in for
+# every other *.homelab.lan app (its bypass covers monitoring-server pods only).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homarr-egress-oidc
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: homarr
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.210/32
+        - ipBlock:
+            cidr: 192.168.10.203/32
+        - ipBlock:
+            cidr: 192.168.10.204/32
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tracearr-egress-oidc
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app: tracearr
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.210/32
+        - ipBlock:
+            cidr: 192.168.10.203/32
+        - ipBlock:
+            cidr: 192.168.10.204/32
+      ports:
+        - protocol: TCP
+          port: 443

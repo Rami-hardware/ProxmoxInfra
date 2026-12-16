@@ -73,10 +73,11 @@
   ansible.builtin.import_tasks: gpu_plugin.yml
   tags: [k3s_apps_gpu_plugin]
 
-- name: "Homarr"
-  ansible.builtin.import_tasks: homarr.yml
-  tags: [k3s_apps_homarr]
-
+# Before Homarr: it creates the homarr-oidc Secret Homarr's pod reads.
 - name: "Authelia secrets"
   ansible.builtin.import_tasks: authelia.yml
   tags: [k3s_apps_authelia]
+
+- name: "Homarr"
+  ansible.builtin.import_tasks: homarr.yml
+  tags: [k3s_apps_homarr]

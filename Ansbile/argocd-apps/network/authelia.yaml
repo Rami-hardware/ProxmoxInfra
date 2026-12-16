@@ -12,6 +12,8 @@
 #   authelia-users    users_database.yml, built from the CI secrets
 #                     AUTHELIA_ADMIN_PASSWORD_HASH (argon2id hash, never the
 #                     password itself) and AUTHELIA_ADMIN_EMAIL
+#   authelia-oidc     OIDC provider keys (HMAC, RSA signing key) and one
+#                     client secret per app, generated once on the cluster
 #   authelia-notifier Gmail SMTP login (address + app password) from the CI
 #                     secrets AUTHELIA_ADMIN_EMAIL / AUTHELIA_SMTP_PASSWORD;
 #                     the address never appears in git
@@ -42,86 +44,6 @@ spec:
   resources:
     requests:
       storage: 256Mi
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: authelia-config
-  namespace: network
-data:
-  configuration.yml: |
-    # Secrets come from *_FILE environment variables (Deployment below).
-    theme: auto
-    server:
-      address: tcp://:9091/
-    log:
-      level: info
-    telemetry:
-      metrics:
-        enabled: true
-        address: tcp://:9959/metrics
-    # No internet from this namespace, so skip the NTP clock check (the node
-    # clocks are synced by chrony).
-    ntp:
-      disable_startup_check: true
-    totp:
-      issuer: Rami's Homelab
-    identity_validation:
-      reset_password:
-        jwt_lifespan: 5m
-    authentication_backend:
-      # No email to reset a forgotten password: edit the CI secret instead.
-      password_reset:
-        disable: true
-      file:
-        path: /secrets/users/users_database.yml
-        watch: true
-        password:
-          algorithm: argon2
-    access_control:
-      # Anything not listed is refused. The protected apps are the
-      # nginx_services_local routes with `auth: true` (group_vars/gateway-vm.yml).
-      default_policy: deny
-      networks:
-        - name: pods
-          networks: [10.42.0.0/16]
-      rules:
-        # In-cluster callers skip the login: the blackbox probes (they would
-        # otherwise follow the redirect to this portal, get 200 and never see
-        # an app down). Media pods can't reach the ingress at all (their
-        # egress excludes private ranges).
-        - domain: '*.homelab.lan'
-          networks: [pods]
-          policy: bypass
-        - domain: '*.homelab.lan'
-          subject: 'group:admins'
-          policy: two_factor
-    session:
-      cookies:
-        - domain: homelab.lan
-          authelia_url: https://auth.homelab.lan
-          default_redirection_url: https://homarr.homelab.lan
-          expiration: 12h
-          inactivity: 2h
-          remember_me: 1M
-    regulation:
-      max_retries: 5
-      find_time: 2m
-      ban_time: 15m
-    storage:
-      local:
-        path: /config/db.sqlite3
-    # Username, sender and password come from the authelia-notifier Secret
-    # (env vars below), so the address isn't in git.
-    notifier:
-      # Don't block startup on Gmail: if it is unreachable Authelia still
-      # starts and logins keep working (only new mails wait).
-      disable_startup_check: true
-      smtp:
-        address: submission://smtp.gmail.com:587
-        subject: "[Rami's Homelab] {title}"
-        tls:
-          server_name: smtp.gmail.com
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -168,6 +90,12 @@ spec:
               value: /secrets/keys/session
             - name: AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
               value: /secrets/keys/storage
+            # OIDC provider: the config reads its keys from /secrets/oidc
+            # through the template filter.
+            - name: X_AUTHELIA_CONFIG_FILTERS
+              value: template
+            - name: AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE
+              value: /secrets/oidc/hmac
             - name: AUTHELIA_NOTIFIER_SMTP_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -226,6 +154,9 @@ spec:
             - name: notifier
               mountPath: /secrets/notifier
               readOnly: true
+            - name: oidc
+              mountPath: /secrets/oidc
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -247,6 +178,9 @@ spec:
             items:
               - key: password
                 path: password
+        - name: oidc
+          secret:
+            secretName: authelia-oidc
         - name: tmp
           emptyDir: {}
 ---

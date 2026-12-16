@@ -73,9 +73,9 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 | Prowlarr | <https://prowlarr.homelab.lan> | Indexers |
 | Bazarr | <https://bazarr.homelab.lan> | Subtitles (GPU ffmpeg for sync) |
 | qBittorrent | <https://qbittorrent.homelab.lan> | BitTorrent port 6881 open to the internet |
-| Tracearr | <https://tracearr.homelab.lan> | Playback tracking (TimescaleDB pg18 + Redis 8) |
-| Authelia | <https://auth.homelab.lan> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`) |
-| Homarr | <https://homarr.homelab.lan> | Dashboard (Helm, installed by Ansible); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted |
+| Tracearr | <https://tracearr.homelab.lan> | Playback tracking (TimescaleDB pg18 + Redis 8); login via Authelia OIDC |
+| Authelia | <https://auth.homelab.lan> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`); also the OIDC provider for Argo CD, Homarr, Tracearr (clients in `argocd-apps/network/authelia/configuration.yml`) |
+| Homarr | <https://homarr.homelab.lan> | Dashboard (Helm, installed by Ansible); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted; login only via Authelia OIDC |
 | FlareSolverr, Scraparr | — | Cloudflare challenge solver; *arr metrics exporter |
 
 ### Monitoring — `monitoring` namespace (monitoring-server)
@@ -95,7 +95,7 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 | :--- | :--- | :--- |
 | AdGuard Home | gateway, systemd | Primary DNS (:53), UI <https://adguard.homelab.lan> (Authelia only; :8081 open to the ingress nodes only) |
 | Unbound | monitoring, systemd | Secondary DNS, full recursion + the same local names |
-| ArgoCD | <https://argocd.homelab.lan> | GitOps; login `admin`, password in `argocd-initial-admin-secret` |
+| ArgoCD | <https://argocd.homelab.lan> | GitOps; login "Log in via Authelia" (group `admins` = admin); break-glass `admin`, password in `argocd-initial-admin-secret` |
 | Tempo | <https://tempo.homelab.lan> | Traces from Istio and ingress-nginx, 7d; LAN only |
 | Proxmox UI | <https://server.homelab.lan> | Proxied to `192.168.10.250:8006` |
 | ingress-nginx | git-k3s + monitoring | hostNetwork, one replica per node, MetalLB VIP `.210` |
@@ -117,7 +117,8 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
   keep NodePorts for scripts and CI. The apps' own logins are off: the *arr
   apps use `External` auth, Bazarr has none, qBittorrent trusts the pod
   network, Grafana takes Authelia's `Remote-User` header, AdGuard has no
-  users. Break-glass: Proxmox `root@pam` and the
+  users; Argo CD, Homarr and Tracearr log in through Authelia's OIDC
+  provider. Break-glass: Proxmox `root@pam` and the
   ArgoCD `admin` account.
 - **SSH**: key-only everywhere (`roles/common`). Separate keys per consumer
   (`roles/ssh_access`): the owner's, and CI's — which is also ArgoCD's GitHub

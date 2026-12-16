@@ -1,0 +1,121 @@
+# Authelia configuration (kustomization.yaml turns it into a ConfigMap whose
+# name carries a content hash, so every change here restarts the pod; Authelia
+# reads its config only at startup).
+#
+# Secrets are never in this file: *_FILE environment variables (authelia.yaml)
+# and, with the template filter on (X_AUTHELIA_CONFIG_FILTERS), the
+# `secret` template calls below read the files of the authelia-oidc Secret
+# that roles/k3s_apps (part authelia) generates.
+theme: auto
+server:
+  address: tcp://:9091/
+log:
+  level: info
+telemetry:
+  metrics:
+    enabled: true
+    address: tcp://:9959/metrics
+# No internet from this namespace, so skip the NTP clock check (the node
+# clocks are synced by chrony).
+ntp:
+  disable_startup_check: true
+totp:
+  issuer: Rami's Homelab
+identity_validation:
+  reset_password:
+    jwt_lifespan: 5m
+authentication_backend:
+  # No email to reset a forgotten password: edit the CI secret instead.
+  password_reset:
+    disable: true
+  file:
+    path: /secrets/users/users_database.yml
+    watch: true
+    password:
+      algorithm: argon2
+access_control:
+  # Anything not listed is refused. The protected apps are the
+  # nginx_services_local routes with `auth: true` (group_vars/gateway-vm.yml).
+  default_policy: deny
+  networks:
+    # Pods on monitoring-server (podCIDR 10.42.3.0/24): the blackbox probes.
+    # Not the whole pod network — Homarr and Tracearr may reach the ingress
+    # (for this portal's OIDC endpoints) and must not skip the login on the
+    # other apps.
+    - name: probes
+      networks: [10.42.3.0/24]
+  rules:
+    # The blackbox probes skip the login (they would otherwise follow the
+    # redirect to this portal, get 200 and never see an app down).
+    - domain: '*.homelab.lan'
+      networks: [probes]
+      policy: bypass
+    - domain: '*.homelab.lan'
+      subject: 'group:admins'
+      policy: two_factor
+session:
+  cookies:
+    - domain: homelab.lan
+      authelia_url: https://auth.homelab.lan
+      default_redirection_url: https://homarr.homelab.lan
+      expiration: 12h
+      inactivity: 2h
+      remember_me: 1M
+regulation:
+  max_retries: 5
+  find_time: 2m
+  ban_time: 15m
+storage:
+  local:
+    path: /config/db.sqlite3
+# Username, sender and password come from the authelia-notifier Secret
+# (env vars below), so the address isn't in git.
+notifier:
+  # Don't block startup on Gmail: if it is unreachable Authelia still
+  # starts and logins keep working (only new mails wait).
+  disable_startup_check: true
+  smtp:
+    address: submission://smtp.gmail.com:587
+    subject: "[Rami's Homelab] {title}"
+    tls:
+      server_name: smtp.gmail.com
+identity_providers:
+  oidc:
+    # HMAC secret: AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE.
+    jwks:
+      - key_id: main
+        algorithm: RS256
+        use: sig
+        key: {{ secret "/secrets/oidc/jwks_key" | mindent 10 "|" | msquote }}
+    # Login for the apps that keep their own accounts. Each client secret is
+    # random (authelia-oidc Secret) and copied into the app's namespace by
+    # roles/k3s_apps; Authelia holds only its pbkdf2-sha512 hash.
+    clients:
+      - client_id: argocd
+        client_name: Argo CD
+        client_secret: '{{ secret "/secrets/oidc/client_argocd_hash" }}'
+        authorization_policy: two_factor
+        redirect_uris:
+          - https://argocd.homelab.lan/auth/callback
+        scopes: [openid, profile, email, groups]
+        token_endpoint_auth_method: client_secret_basic
+      - client_id: homarr
+        client_name: Homarr
+        client_secret: '{{ secret "/secrets/oidc/client_homarr_hash" }}'
+        authorization_policy: two_factor
+        redirect_uris:
+          - https://homarr.homelab.lan/api/auth/callback/oidc
+        scopes: [openid, profile, email, groups]
+        token_endpoint_auth_method: client_secret_basic
+      - client_id: tracearr
+        client_name: Tracearr
+        client_secret: '{{ secret "/secrets/oidc/client_tracearr_hash" }}'
+        authorization_policy: two_factor
+        require_pkce: true
+        pkce_challenge_method: S256
+        # Tracearr sends the 1.6 path and forwards it to /callback/oidc.
+        redirect_uris:
+          - https://tracearr.homelab.lan/api/v1/auth/oauth2/callback/oidc
+          - https://tracearr.homelab.lan/api/v1/auth/callback/oidc
+        scopes: [openid, profile, email]
+        token_endpoint_auth_method: client_secret_post
