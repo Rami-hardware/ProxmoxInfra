@@ -1,0 +1,106 @@
+---
+# Homarr dashboard: the upstream homarr-labs Helm chart, values inline
+# (inline, not a values file on main, so the app is valid the moment CI
+# applies it from any branch). Took over the release Ansible used to install.
+#
+# Not here, made by roles/k3s_apps (part homarr / authelia) on the cluster:
+#   homarr-db-encryption  SECRET_ENCRYPTION_KEY, generated once
+#   homarr-oidc           Authelia OIDC client id + secret
+#   the internal CA on the volume, and the home board (through the API)
+#
+# Like every *-app.yaml this CR is applied by k3s_apps (part image_updater),
+# so a values change here runs CI. Chart bumps come from Renovate (comment
+# below); the image follows the chart's appVersion, so no Image Updater.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: homarr
+  namespace: argocd
+spec:
+  project: default
+  source:
+    # OCI chart (the old https://homarr-labs.github.io/charts repo has no
+    # index.yaml any more). No oci:// prefix: with it Argo CD looks for the
+    # tag on .../charts itself instead of .../charts/homarr.
+    repoURL: ghcr.io/homarr-labs/charts
+    chart: homarr
+    # renovate: datasource=docker depName=ghcr.io/homarr-labs/charts/homarr
+    targetRevision: 8.29.1
+    helm:
+      releaseName: homarr
+      valuesObject:
+        # SQLite on a local volume, so only one pod may hold the DB open at a time.
+        replicaCount: 1
+        strategyType: Recreate
+
+        database:
+          type: sqlite
+          migrationEnabled: true
+
+        env:
+          TZ: "Asia/Riyadh"
+          # Homarr builds absolute auth callback URLs from this, so it must match the
+          # hostname the local ingress serves.
+          BASE_URL: "https://homarr.homelab.lan"
+          # Login is Authelia only (OIDC, auto-redirect). The existing account is
+          # linked by its email; group membership stays managed in Homarr, so the
+          # owner keeps its rights. The board script uses an API key, not a login.
+          AUTH_PROVIDERS: "oidc"
+          AUTH_OIDC_ISSUER: "https://auth.homelab.lan"
+          AUTH_OIDC_CLIENT_NAME: "Authelia"
+          AUTH_OIDC_AUTO_LOGIN: "true"
+          AUTH_OIDC_FORCE_USERINFO: "true"
+          AUTH_OIDC_ENABLE_DANGEROUS_CREDENTIALS_LINKING: "true"
+          AUTH_OIDC_GROUPS_LOCAL_MANAGEMENT: "true"
+          AUTH_LOGOUT_REDIRECT_URL: "https://auth.homelab.lan/logout"
+          # The internal CA for the calls to Authelia (installed on the volume by
+          # roles/k3s_apps; Node reads it at start, so that task restarts Homarr).
+          NODE_EXTRA_CA_CERTS: "/appdata/trusted-certificates/homelab-ca.crt"
+
+        # The chart reads secrets only from existing Secrets (see the top).
+        envSecrets:
+          authOidcCredentials:
+            existingSecret: homarr-oidc
+            oidcClientId: oidc-client-id
+            oidcClientSecret: oidc-client-secret
+          dbEncryption:
+            existingSecret: homarr-db-encryption
+            key: db-encryption-key
+
+        persistence:
+          homarrDatabase:
+            enabled: true
+            name: homarr-database
+            mountPath: /appdata
+            size: 1Gi
+            accessMode: ReadWriteOnce
+            storageClassName: local-path
+
+        # ClusterIP: homarr.homelab.lan (ingress-nginx + Authelia) is the only way in.
+        service:
+          enabled: true
+          type: ClusterIP
+          ports:
+            app:
+              port: 7575
+              targetPort: http
+              protocol: TCP
+
+        # local-path binds the volume to this node.
+        nodeSelector:
+          kubernetes.io/hostname: media-server
+
+        resources:
+          requests:
+            memory: "192Mi"
+            cpu: "50m"
+          limits:
+            memory: "768Mi"
+            cpu: "500m"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
