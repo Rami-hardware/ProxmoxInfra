@@ -1,5 +1,5 @@
 ---
-# Homarr dashboard: the upstream homarr-labs/homarr Helm chart, values inline
+# Homarr dashboard: the upstream homarr-labs Helm chart, values inline
 # (inline, not a values file on main, so the app is valid the moment CI
 # applies it from any branch). Took over the release Ansible used to install.
 #
@@ -19,9 +19,12 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://homarr-labs.github.io/charts
+    # OCI chart (the old https://homarr-labs.github.io/charts repo has no
+    # index.yaml any more). No oci:// prefix: with it Argo CD looks for the
+    # tag on .../charts itself instead of .../charts/homarr.
+    repoURL: ghcr.io/homarr-labs/charts
     chart: homarr
-    # renovate: datasource=helm depName=homarr registryUrl=https://homarr-labs.github.io/charts
+    # renovate: datasource=docker depName=ghcr.io/homarr-labs/charts/homarr
     targetRevision: 8.29.1
     helm:
       releaseName: homarr

@@ -81,16 +81,18 @@
   changed_when: "'already exists' not in k3s_apps_helm_repo_argo.stdout"
   failed_when: k3s_apps_helm_repo_argo.rc != 0 and 'already exists' not in k3s_apps_helm_repo_argo.stdout
 
-- name: Add homarr Helm repo
+# Homarr is an ArgoCD app now, from the OCI chart on ghcr.io; the old HTTP
+# repo (homarr-labs.github.io/charts) has no index.yaml any more (404).
+- name: Remove the legacy homarr Helm repo
   ansible.builtin.command:
-    cmd: helm repo add homarr-labs https://homarr-labs.github.io/charts/
+    cmd: helm repo remove homarr-labs
   environment:
     KUBECONFIG: /etc/rancher/k3s/k3s.yaml
     HELM_REPOSITORY_CONFIG: /etc/helm/repositories.yaml
     HELM_REPOSITORY_CACHE: /etc/helm/cache
   register: k3s_apps_helm_repo_homarr
-  changed_when: "'already exists' not in k3s_apps_helm_repo_homarr.stdout"
-  failed_when: k3s_apps_helm_repo_homarr.rc != 0 and 'already exists' not in k3s_apps_helm_repo_homarr.stdout
+  changed_when: k3s_apps_helm_repo_homarr.rc == 0
+  failed_when: k3s_apps_helm_repo_homarr.rc != 0 and 'no repo named' not in k3s_apps_helm_repo_homarr.stderr
 
 - name: Ensure Helm repositories file is world-readable
   ansible.builtin.file:
