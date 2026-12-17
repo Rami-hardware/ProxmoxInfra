@@ -11,6 +11,11 @@
 # Like every *-app.yaml this CR is applied by k3s_apps (part image_updater),
 # so a values change here runs CI. Chart bumps come from Renovate (comment
 # below); the image follows the chart's appVersion, so no Image Updater.
+# Don't add Image Updater annotations here: v0.12.2 (write-back-method
+# argocd) rewrites the Application without spec.source.helm.valuesObject,
+# so the chart falls back to its defaults and the automated prune deletes the
+# homarr-database PVC (local-path: data gone). Happened 2026-12-17, restored
+# from the media-server vzdump backup.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
