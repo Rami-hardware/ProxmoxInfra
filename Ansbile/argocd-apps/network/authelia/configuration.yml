@@ -9,6 +9,13 @@
 theme: auto
 server:
   address: tcp://:9091/
+  # Default 4 KiB read buffer is too small: ingress-nginx sends the whole
+  # original URL in X-Original-URL, and Homarr's batched tRPC calls (feed
+  # URLs in the query) and OIDC callbacks (long state) went over it ->
+  # 431, which nginx turns into a 500.
+  buffers:
+    read: 65536
+    write: 65536
 log:
   level: info
 telemetry:
