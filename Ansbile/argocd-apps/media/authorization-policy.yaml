@@ -33,6 +33,9 @@ spec:
               - cluster.local/ns/media/sa/seerr
               - cluster.local/ns/media/sa/bazarr
               - cluster.local/ns/media/sa/scraparr
+              # Homarr (calendar). Its Helm chart can't set a ServiceAccount,
+              # so it runs as "default" — the only media pod that does.
+              - cluster.local/ns/media/sa/default
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -53,6 +56,9 @@ spec:
               - cluster.local/ns/media/sa/seerr
               - cluster.local/ns/media/sa/bazarr
               - cluster.local/ns/media/sa/scraparr
+              # Homarr (calendar). Its Helm chart can't set a ServiceAccount,
+              # so it runs as "default" — the only media pod that does.
+              - cluster.local/ns/media/sa/default
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy

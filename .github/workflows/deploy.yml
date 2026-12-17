@@ -569,6 +569,9 @@ jobs:
           # its Proxmox health tile)
           HOMARR_API_KEY: ${{ secrets.HOMARR_API_KEY }}
           PVE_EXPORTER_TOKEN: ${{ secrets.PVE_EXPORTER_TOKEN }}
+          # roles/k3s_apps (Homarr calendar: Sonarr / Radarr integrations)
+          SONARR_API_KEY: ${{ secrets.SONARR_API_KEY }}
+          RADARR_API_KEY: ${{ secrets.RADARR_API_KEY }}
           # roles/k3s_apps (Authelia users file)
           AUTHELIA_ADMIN_PASSWORD_HASH: ${{ secrets.AUTHELIA_ADMIN_PASSWORD_HASH }}
           AUTHELIA_ADMIN_EMAIL: ${{ secrets.AUTHELIA_ADMIN_EMAIL }}

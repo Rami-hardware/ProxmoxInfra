@@ -238,10 +238,15 @@ def desired_sections(board_name, sections, layout_ids, default_layout):
 def desired_items(board_name, items, layout_ids, default_layout, app_ids, integration_ids):
     out = []
     for it in items:
-        missing = [name for name in it.get("integrations", []) if name not in integration_ids]
-        if missing:
+        wanted = it.get("integrations", [])
+        missing = [name for name in wanted if name not in integration_ids]
+        # integrationsAny: keep the item with the integrations that exist
+        # (e.g. a calendar fed by Sonarr and Radarr); left out only if none do.
+        if missing and not (it.get("integrationsAny") and len(missing) < len(wanted)):
             actions.append(f"warning: item {it['key']} left out, integration missing: {', '.join(missing)}")
             continue
+        if missing:
+            actions.append(f"warning: item {it['key']} without integration: {', '.join(missing)}")
         options = dict(it.get("options", {}))
         if "app" in it:
             options["appId"] = app_ids[it["app"]]
@@ -251,7 +256,7 @@ def desired_items(board_name, items, layout_ids, default_layout, app_ids, integr
             "id": stable_id(board_name, "i", it["key"]),
             "kind": it["kind"],
             "options": options,
-            "integrationIds": [integration_ids[name] for name in it.get("integrations", [])],
+            "integrationIds": [integration_ids[name] for name in wanted if name in integration_ids],
             "advancedOptions": dict(ADVANCED_DEFAULTS, **it.get("advanced", {})),
             "layouts": [{
                 "layoutId": layout_id,
