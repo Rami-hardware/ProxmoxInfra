@@ -40,6 +40,32 @@
     group: root
     mode: '0644'
 
+# ufw.conf can say ENABLED=yes while ufw's chains aren't loaded (media had
+# that: an old ufw setup whose rules were flushed and never reloaded). Every
+# rule change then fails with "problem running" (ufw tries to reload chains
+# that don't exist). Mark it disabled so the tasks below only edit the rule
+# files, and the Enable task at the end loads everything in one go.
+- name: Check whether ufw's chains are loaded
+  ansible.builtin.command: iptables -n -L ufw-user-input
+  register: ufw_chains
+  changed_when: false
+  failed_when: false
+
+- name: Mark ufw disabled until the rules below are written
+  ansible.builtin.lineinfile:
+    path: /etc/ufw/ufw.conf
+    regexp: '^ENABLED='
+    line: ENABLED=no
+  when: ufw_chains.rc != 0
+
+# Before any rule and before enabling: an old /etc/default/ufw may say DROP
+# (media's did), which would cut off its unmanaged services the moment ufw
+# loads.
+- name: Set the incoming default policy
+  community.general.ufw:
+    default: "{{ ufw_default_incoming }}"
+    direction: incoming
+
 - name: Allow SSH
   community.general.ufw:
     rule: allow
@@ -156,7 +182,13 @@
     line: 'DEFAULT_FORWARD_POLICY="ACCEPT"'
   register: ufw_forward_policy
 
-- name: Enable UFW (if not already)  # noqa: args[module] (templated policy)
+- name: Enable UFW (if not already)
   community.general.ufw:
     state: enabled
-    policy: "{{ ufw_default_incoming }}"
+
+# Media's unit was enabled yet never ran this boot, leaving ufw unloaded.
+- name: Load ufw at boot
+  ansible.builtin.systemd_service:
+    name: ufw
+    enabled: true
+    state: started
