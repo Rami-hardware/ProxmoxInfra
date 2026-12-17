@@ -18,6 +18,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: prometheus-config-pvc
   namespace: monitoring
+  annotations:
+    # Never prune or delete this claim from ArgoCD: removing it from git (a
+    # rename, a bad render) would otherwise take the data with it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce
@@ -49,6 +53,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: prometheus-data-pvc
   namespace: monitoring
+  annotations:
+    # Never prune or delete this claim from ArgoCD: removing it from git (a
+    # rename, a bad render) would otherwise take the data with it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

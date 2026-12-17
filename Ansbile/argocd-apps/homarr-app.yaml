@@ -107,5 +107,9 @@ spec:
     namespace: media
   syncPolicy:
     automated:
-      prune: true
+      # No prune: the chart's PVC (homarr-database, local-path) can't carry
+      # the Prune=false annotation the other apps' claims have, and a render
+      # without it once made ArgoCD delete the database. A resource dropped
+      # by a chart upgrade now shows OutOfSync instead; delete it by hand.
+      prune: false
       selfHeal: true

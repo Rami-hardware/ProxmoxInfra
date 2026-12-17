@@ -35,6 +35,10 @@ kind: PersistentVolumeClaim
 metadata:
   name: authelia-config
   namespace: network
+  annotations:
+    # Never prune or delete this claim from ArgoCD: removing it from git (a
+    # rename, a bad render) would otherwise take the data with it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   # local-path binds the volume to the node the pod first runs on, hence the
   # nodeSelector below.
