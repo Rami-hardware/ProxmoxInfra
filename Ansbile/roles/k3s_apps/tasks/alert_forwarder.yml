@@ -20,6 +20,9 @@
       image:
         tag: "{{ k3s_apps_alert_forwarder_image_tag }}"
       discordWebhookUrl: "{{ lookup('env', 'DISCORD_WEBHOOK_URL') }}"
+      # GitHub secret ALERT_FORWARDER_TOKEN; Alertmanager (roles/alertmanager)
+      # and the alert-fixer (alertops-mcp) send the same value.
+      apiToken: "{{ lookup('env', 'ALERT_FORWARDER_TOKEN') }}"
     update_repo_cache: false
     wait: true
     wait_timeout: 5m

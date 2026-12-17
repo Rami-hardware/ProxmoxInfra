@@ -1,5 +1,6 @@
 const express = require('express');
 const axios = require('axios');
+const crypto = require('crypto');
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
@@ -15,6 +16,23 @@ if (!DISCORD_WEBHOOK_URL) {
 if (!/^https:\/\/discord\.com\/api\/webhooks\//.test(DISCORD_WEBHOOK_URL)) {
   console.error('DISCORD_WEBHOOK_URL does not look like a valid Discord webhook URL (expected https://discord.com/api/webhooks/...)');
   process.exit(1);
+}
+
+// Shared token for every route that writes (Alertmanager's webhook, the
+// alert-fixer's /notes and /report) and for reading /notes. Unset = open, as
+// before; set it (GitHub secret ALERT_FORWARDER_TOKEN) to require
+// `Authorization: Bearer <token>`. /healthz stays open for the probes.
+const API_TOKEN = process.env.API_TOKEN || '';
+if (!API_TOKEN) {
+  console.warn('API_TOKEN is not set: /alertmanager, /notes and /report accept any caller');
+}
+
+function requireToken(req, res, next) {
+  if (!API_TOKEN) return next();
+  const given = Buffer.from(req.get('authorization') || '');
+  const want = Buffer.from(`Bearer ${API_TOKEN}`);
+  if (given.length === want.length && crypto.timingSafeEqual(given, want)) return next();
+  return res.status(401).send('Unauthorized');
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -90,7 +108,7 @@ function toChunks(pieces) {
   return chunks.filter(c => c.trim());
 }
 
-app.post('/alertmanager', async (req, res) => {
+app.post('/alertmanager', requireToken, async (req, res) => {
   const alerts = req.body?.alerts; // Express 5: no JSON body = undefined body
 
   if (!Array.isArray(alerts) || !alerts.length) {
@@ -145,7 +163,7 @@ app.get('/alertmanager', (req, res) => {
   res.send('Alertmanager webhook server is running');
 });
 
-app.post('/notes', (req, res) => {
+app.post('/notes', requireToken, (req, res) => {
   const { fingerprint, notes } = req.body || {};
   if (!fingerprint || typeof fingerprint !== 'string' || typeof notes !== 'string' || !notes.trim()) {
     return res.status(400).send('Expected JSON body: {"fingerprint": "<alert fingerprint>", "notes": "<markdown report>"}');
@@ -156,14 +174,14 @@ app.post('/notes', (req, res) => {
   res.status(200).send('ok');
 });
 
-app.get('/notes', (req, res) => {
+app.get('/notes', requireToken, (req, res) => {
   sweepFixNotes();
   res.json(Object.fromEntries([...fixNotes].map(([fingerprint, entry]) => [fingerprint, entry.notes])));
 });
 
 // /report posts a standalone investigation message to Discord. Used by the alert-fixer
 // for alerts that already resolved (their resolve webhook carried no fix notes).
-app.post('/report', async (req, res) => {
+app.post('/report', requireToken, async (req, res) => {
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   if (!text) {
     return res.status(400).send('Expected JSON body: {"text": "<markdown report>"}');

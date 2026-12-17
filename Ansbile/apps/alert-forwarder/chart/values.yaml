@@ -13,6 +13,9 @@ targetNode: monitoring-server
 
 discordWebhookUrl: ""
 
+# Bearer token the writers must send (server.js API_TOKEN). Empty = open.
+apiToken: ""
+
 resources:
   requests:
     memory: "64Mi"

@@ -29,6 +29,11 @@ receivers:
     webhook_configs:
       - url: '{{ alertmanager_webhook_url }}'
         send_resolved: true
+{% if alertmanager_webhook_token %}
+        http_config:
+          authorization:
+            credentials: '{{ alertmanager_webhook_token }}'
+{% endif %}
   - name: blackhole
 {% if alertmanager_heartbeat_url %}
   - name: heartbeat

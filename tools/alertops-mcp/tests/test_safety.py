@@ -158,3 +158,20 @@ async def test_all_namespaces_unexpected_output_shows_no_rows(env):
 async def test_get_by_name_needs_namespace(env):
     with pytest.raises(ValidationError, match="namespace is required"):
         await env.ops.k8s_get("pods", None, "sonarr-1", None, "wide")
+
+
+async def test_forwarder_sends_bearer_token_when_set():
+    import httpx
+    from alertops_mcp.clients import Forwarder
+    seen = {}
+
+    def handler(request):
+        seen["auth"] = request.headers.get("authorization")
+        return httpx.Response(200, text="ok")
+
+    fwd = Forwarder("http://fwd", 5, transport=httpx.MockTransport(handler), token="s3cret")
+    await fwd.report("hi")
+    assert seen["auth"] == "Bearer s3cret"
+    fwd = Forwarder("http://fwd", 5, transport=httpx.MockTransport(handler))
+    await fwd.report("hi")
+    assert seen["auth"] is None
