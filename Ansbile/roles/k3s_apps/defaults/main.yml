@@ -121,6 +121,13 @@ k3s_apps_homarr_weather_location:
 k3s_apps_homarr_pve_token: "{{ lookup('env', 'PVE_EXPORTER_TOKEN') | default('', true) }}"
 k3s_apps_homarr_pve_url: "https://{{ hostvars['host-node']['ansible_host'] }}:8006"
 k3s_apps_homarr_pve_ca: "{{ role_path }}/../ci_runner/files/pve-root-ca.crt"
+# Calendar tile: Homarr's Sonarr / Radarr integrations, by Service name, with
+# the CI secrets SONARR_API_KEY / RADARR_API_KEY (the ones Scraparr uses).
+# Without a key that integration is left out; without both, the calendar.
+k3s_apps_homarr_sonarr_api_key: "{{ lookup('env', 'SONARR_API_KEY') | default('', true) }}"
+k3s_apps_homarr_radarr_api_key: "{{ lookup('env', 'RADARR_API_KEY') | default('', true) }}"
+k3s_apps_homarr_sonarr_url: http://sonarr.media.svc.cluster.local:8989
+k3s_apps_homarr_radarr_url: http://radarr.media.svc.cluster.local:7878
 # Grafana panels embedded on the board (dashboard uid homelab-infra).
 k3s_apps_homarr_grafana_url: "https://grafana.{{ local_dns_lan_domain }}"
 # Movie & TV news and releases (all checked reachable from the Homarr pod).

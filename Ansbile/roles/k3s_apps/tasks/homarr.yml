@@ -205,6 +205,8 @@
         # Read by the script for the Proxmox integration's secret; never
         # written to board.json.
         HOMARR_PVE_TOKEN: "{{ k3s_apps_homarr_pve_token }}"
+        HOMARR_SONARR_API_KEY: "{{ k3s_apps_homarr_sonarr_api_key }}"
+        HOMARR_RADARR_API_KEY: "{{ k3s_apps_homarr_radarr_api_key }}"
       register: k3s_apps_homarr_board
       # A failing script prints nothing on stdout (its error is on stderr);
       # don't let parsing that hide the error.
