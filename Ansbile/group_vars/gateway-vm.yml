@@ -17,6 +17,12 @@ ufw_ingress_nodes:
 # that to the Homarr pod.
 ufw_host_allows:
   - {port: 8081, from: media-server, comment: homarr adguard widget}
+# The other k3s nodes: the only sources allowed to reach this node's Flannel
+# VXLAN and MetalLB memberlist ports (roles/ufw).
+ufw_cluster_nodes:
+  - git-k3s-server
+  - media-server
+  - monitoring-server
 # Open rules deleted on every run (nothing listens there any more).
 ufw_removed_ports:
   - 3000   # old Grafana NodePort rule

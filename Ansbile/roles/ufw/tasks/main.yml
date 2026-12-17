@@ -103,12 +103,6 @@
     delete: true
   loop: [tcp, udp, any]
 
-- name: Allow Falco metrics scraping
-  community.general.ufw:
-    rule: allow
-    port: "8765"
-    proto: tcp
-
 - name: Allow K3s pod network
   community.general.ufw:
     rule: allow
@@ -119,23 +113,27 @@
     rule: allow
     src: 10.43.0.0/16
 
-- name: Allow K3s Flannel VXLAN traffic between nodes
+# Node-to-node only: Flannel VXLAN is unauthenticated (anyone who can send
+# to 8472/udp can inject packets into the pod network, past every
+# NetworkPolicy), and MetalLB's memberlist has no business with the LAN.
+- name: Allow K3s node-to-node traffic from the cluster nodes only
   community.general.ufw:
     rule: allow
-    port: "8472"
-    proto: udp
+    port: "{{ item.1.port }}"
+    proto: "{{ item.1.proto }}"
+    src: "{{ hostvars[item.0]['ansible_host'] }}"
+    comment: "{{ item.1.comment }}"
+  loop: "{{ ufw_cluster_nodes | default([]) | product(ufw_cluster_node_ports) | list }}"
 
-- name: Allow MetalLB speaker memberlist traffic between nodes (TCP)
+# Added after the rules above, so the nodes never lose the path. Falco's
+# 8765 is here too: Falco was never deployed, nothing listens or scrapes it.
+- name: Remove the old open node-to-node and Falco rules
   community.general.ufw:
     rule: allow
-    port: "7946"
-    proto: tcp
-
-- name: Allow MetalLB speaker memberlist traffic between nodes (UDP)
-  community.general.ufw:
-    rule: allow
-    port: "7946"
-    proto: udp
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    delete: true
+  loop: "{{ ufw_cluster_node_ports + [{'port': '8765', 'proto': 'tcp'}] }}"
 
 - name: Set UFW forward policy to accept for K3s pod routing
   ansible.builtin.lineinfile:

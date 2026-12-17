@@ -1,0 +1,7 @@
+---
+# Ports the k3s nodes use to talk to each other; tasks/main.yml opens them to
+# ufw_cluster_nodes (set in the host's group_vars) and nobody else.
+ufw_cluster_node_ports:
+  - {port: "8472", proto: udp, comment: flannel vxlan}
+  - {port: "7946", proto: tcp, comment: metallb memberlist}
+  - {port: "7946", proto: udp, comment: metallb memberlist}
