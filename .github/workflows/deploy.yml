@@ -478,7 +478,8 @@ jobs:
       - name: Apply Seerr Jellyfin credentials Secret
         if: inputs.media
         env:
-          JELLYFIN_SERVER: "http://10.43.175.229:8096"
+          # Service DNS, not its ClusterIP: the IP changes if the Service is recreated.
+          JELLYFIN_SERVER: "http://jellyfin.media.svc.cluster.local:8096"
           JELLYFIN_API_KEY: ${{ secrets.JELLYFIN_API_KEY }}
         run: |
           # secrets context isn't available in a step if:, so an unset
