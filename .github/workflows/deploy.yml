@@ -76,6 +76,11 @@ on:
         required: false
       DISCORD_WEBHOOK_URL:
         required: true
+      ALERT_FORWARDER_TOKEN:
+        # Bearer token alert-forwarder requires (k3s_apps, git-k3s job) and
+        # Alertmanager sends (roles/alertmanager, monitoring job). Unset =
+        # the forwarder stays open.
+        required: false
       HEALTHCHECKS_PING_URL:
         required: false
       SONARR_API_KEY:
