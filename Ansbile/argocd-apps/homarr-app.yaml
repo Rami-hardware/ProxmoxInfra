@@ -10,12 +10,25 @@
 #
 # Like every *-app.yaml this CR is applied by k3s_apps (part image_updater),
 # so a values change here runs CI. Chart bumps come from Renovate (comment
-# below); the image follows the chart's appVersion, so no Image Updater.
+# below).
+#
+# The image is kept current by Image Updater: newest v1.x.y release (major 1
+# only: a new major can migrate the database one way). The chart comes from
+# OCI, not git, so there's no git write-back: Image Updater sets the Helm
+# parameter image.tag on this live Application (write-back-method argocd).
+# CI's kubectl apply keeps it (the field isn't in this file).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: homarr
   namespace: argocd
+  annotations:
+    argocd-image-updater.argoproj.io/image-list: homarr=ghcr.io/homarr-labs/homarr:1.x
+    argocd-image-updater.argoproj.io/homarr.update-strategy: semver
+    argocd-image-updater.argoproj.io/homarr.allow-tags: regexp:^v1\.[0-9]+\.[0-9]+$
+    argocd-image-updater.argoproj.io/homarr.helm.image-name: image.repository
+    argocd-image-updater.argoproj.io/homarr.helm.image-tag: image.tag
+    argocd-image-updater.argoproj.io/write-back-method: argocd
 spec:
   project: default
   source:

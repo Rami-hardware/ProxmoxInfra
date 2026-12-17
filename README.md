@@ -170,7 +170,7 @@ Discord on change), `runner-retry.yml` (re-runs jobs lost with their runner).
 
 | What | How |
 | :--- | :--- |
-| App images in `argocd-apps/` | **ArgoCD Image Updater** (v0.12.2), every ~2 min, commits digests to `main`. Stateful apps follow one major only (Prometheus `v3`, Loki `3`, Grafana `13.x`, Jellyfin `12`, Redis `8-alpine`, TimescaleDB `pg18`). |
+| App images in `argocd-apps/` | **ArgoCD Image Updater** (v0.12.2), every ~2 min, commits digests to `main`. Homarr (Helm chart from OCI) gets its image tag set on the live Application instead (major 1). Stateful apps follow one major only (Prometheus `v3`, Loki `3`, Grafana `13.x`, Jellyfin `12`, Redis `8-alpine`, TimescaleDB `pg18`). |
 | k3s, Helm charts, Istio, Ansible-pinned images, host tools, Terraform, CI Python tools | **Renovate** (`renovate.json`): weekly PRs to `development`; k3s moves one minor at a time. Each pin has a `# renovate:` comment. |
 | GitHub Actions, alert-forwarder base image and npm | **Dependabot** (`.github/dependabot.yml`), weekly, LTS Node only |
 
