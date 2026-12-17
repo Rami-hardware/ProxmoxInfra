@@ -195,7 +195,7 @@ sections:
   - {key: main, kind: empty, y: 0}
 {% for g in groups %}
   - key: "{{ g[0] }}"
-    kind: dynamic
+    kind: container
     title: "{{ g[1] }}"
     parent: main
     at:
@@ -203,7 +203,7 @@ sections:
       Mobile: {x: {{ g[3][0] }}, y: {{ g[3][1] }}, w: {{ g[3][2] }}, h: {{ g[3][3] }}}
 {% endfor %}
   - key: servers
-    kind: dynamic
+    kind: container
     title: "Servers & CI"
     parent: main
     at:
@@ -366,7 +366,7 @@ items:
       Base: {x: {{ loop.index0 % g[2][2] }}, y: {{ loop.index0 // g[2][2] }}, w: 1, h: 1}
       Mobile: {x: {{ loop.index0 % g[3][2] }}, y: {{ loop.index0 // g[3][2] }}, w: 1, h: 1}
     options:
-      openInNewTab: true
+      openIn: newTab
       showTitle: true
       showDescriptionTooltip: true
       pingEnabled: false

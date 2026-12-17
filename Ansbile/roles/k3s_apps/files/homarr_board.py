@@ -25,7 +25,10 @@ with no position for a layout is not shown there. A plain x/y/w/h applies to
 the first layout only. Homarr's save only updates the positions an existing
 item already has (and a new layout copies every item into it), so an item
 whose set of layouts changes is recreated: saved once without it, then with
-it. A dynamic section must be placed in every layout.
+it. A container (box) section must be placed in every layout.
+
+Written for Homarr v2: boxes are "container" sections (v1 called them
+"dynamic"; v2 still accepts that and converts it).
 
 Section and item IDs are derived from the board name and the keys in the
 definition, so they stay stable across runs. Apps that are not in the
@@ -42,6 +45,15 @@ import urllib.request
 URL = os.environ["HOMARR_URL"].rstrip("/")
 KEY = os.environ["HOMARR_API_KEY"]
 ADVANCED_DEFAULTS = {"title": None, "customCssClasses": [], "borderColor": ""}
+# Homarr v2 container (box) options; it fills in any missing key with these,
+# so they're sent in full to compare equal with what it stores.
+CONTAINER_DEFAULTS = {
+    "title": "", "customCssClasses": [], "borderColor": "", "showLabel": True,
+    "collapsible": False, "showOpenAll": False, "scrollable": False,
+    "autoExpand": {"enabled": False, "itemId": None, "inactiveDisplay": "collapsed",
+                   "fitToContent": False},
+}
+BOX_KINDS = ("container", "dynamic")
 actions = []
 
 
@@ -74,11 +86,20 @@ def trpc_mutate(proc, data, fatal=True):
     return call("POST", f"/api/trpc/{proc}", {"json": data}, fatal=fatal)
 
 
+# Homarr major version, from /api/info. The definition is written for v2; for
+# v1 (still running on staging until main moves the chart) boxes go out as
+# "dynamic" and app tiles as openInNewTab.
+MAJOR = 2
+
+
 def wait_ready():
+    global MAJOR
     for _ in range(30):
         try:
             req = urllib.request.Request(URL + "/api/info", headers={"ApiKey": KEY})
-            with urllib.request.urlopen(req, timeout=5):
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                version = str(json.loads(resp.read() or b"{}").get("version", "2"))
+                MAJOR = int(version.lstrip("v").split(".")[0] or 2)
                 return
         except urllib.error.HTTPError as err:
             if err.code in (401, 403):
@@ -210,23 +231,26 @@ def positions(obj, layout_ids, default_layout, every_layout=False):
 
 
 def desired_sections(board_name, sections, layout_ids, default_layout):
-    """empty/category sections stack vertically (y); a dynamic section is a
+    """empty/category sections stack vertically (y); a container section is a
     titled box placed inside another section's grid (parent, x, y, w, h)."""
     out = []
     for sec in sections:
         sid = stable_id(board_name, "s", sec["key"])
-        if sec["kind"] == "dynamic":
-            out.append({
-                "id": sid, "kind": "dynamic",
-                "options": {"title": sec.get("title", ""), "customCssClasses": [],
-                            "borderColor": sec.get("borderColor", "")},
+        if sec["kind"] in BOX_KINDS:
+            options = dict(CONTAINER_DEFAULTS, title=sec.get("title", ""),
+                           borderColor=sec.get("borderColor", ""))
+            box = {"id": sid, "kind": "container", "collapsed": False, "options": options}
+            if MAJOR < 2:  # v1 "dynamic" knows only these options and no collapsed
+                box = {"id": sid, "kind": "dynamic", "options": {
+                    k: options[k] for k in ("title", "customCssClasses", "borderColor")}}
+            out.append(dict(box, **{
                 "layouts": [{
                     "layoutId": layout_id,
                     "parentSectionId": stable_id(board_name, "s", sec["parent"]),
                     "xOffset": pos["x"], "yOffset": pos["y"],
                     "width": pos["w"], "height": pos["h"],
                 } for layout_id, pos in positions(sec, layout_ids, default_layout, every_layout=True)],
-            })
+            }))
             continue
         item = {"id": sid, "kind": sec["kind"], "yOffset": sec["y"], "xOffset": 0}
         if sec["kind"] == "category":
@@ -248,6 +272,8 @@ def desired_items(board_name, items, layout_ids, default_layout, app_ids, integr
         if missing:
             actions.append(f"warning: item {it['key']} without integration: {', '.join(missing)}")
         options = dict(it.get("options", {}))
+        if MAJOR < 2 and "openIn" in options:
+            options["openInNewTab"] = options.pop("openIn") == "newTab"
         if "app" in it:
             options["appId"] = app_ids[it["app"]]
         if "apps" in it:
@@ -271,14 +297,16 @@ def desired_items(board_name, items, layout_ids, default_layout, app_ids, integr
 def normalize(sections, items):
     """Comparable form of a board's content (key order and extra fields ignored)."""
     def norm_section(sec):
-        if sec["kind"] == "dynamic":
-            return {"id": sec["id"], "kind": "dynamic", "options": sec.get("options", {}),
+        if sec["kind"] in BOX_KINDS:
+            return {"id": sec["id"], "kind": "container", "options": sec.get("options", {}),
+                    "collapsed": bool(sec.get("collapsed")) if MAJOR >= 2 else None,
                     "layouts": sorted(
                         ({k: lay[k] for k in ("layoutId", "parentSectionId", "xOffset", "yOffset",
                                               "width", "height")} for lay in sec.get("layouts", [])),
                         key=lambda lay: lay["layoutId"])}
+        # v2 adds name (tab title) to empty sections; null = no name.
         return {k: sec.get(k) for k in ("id", "kind", "yOffset", "xOffset", "name", "collapsed")
-                if k in sec or sec["kind"] == "category"}
+                if sec.get(k) is not None or (sec["kind"] == "category" and k in sec)}
 
     sec = sorted(json.dumps(norm_section(s), sort_keys=True) for s in sections)
     itm = sorted(
