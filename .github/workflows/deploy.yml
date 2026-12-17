@@ -76,6 +76,11 @@ on:
         required: false
       DISCORD_WEBHOOK_URL:
         required: true
+      ALERT_FORWARDER_TOKEN:
+        # Bearer token alert-forwarder requires (k3s_apps, git-k3s job) and
+        # Alertmanager sends (roles/alertmanager, monitoring job). Unset =
+        # the forwarder stays open.
+        required: false
       HEALTHCHECKS_PING_URL:
         required: false
       SONARR_API_KEY:
@@ -422,6 +427,8 @@ jobs:
           TAGS: ${{ inputs.monitoring_tags }}
           # roles/alertmanager (dead man's switch)
           HEALTHCHECKS_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+          # roles/alertmanager (alert-forwarder webhook auth)
+          ALERT_FORWARDER_TOKEN: ${{ secrets.ALERT_FORWARDER_TOKEN }}
         run: |
           [ -n "$TAGS" ] && echo "Only roles: $TAGS" || echo "Whole playbook"
           ansible-playbook -i Ansbile/inventory.ini Ansbile/monitoring-server.yml --vault-password-file ~/.vault_pass ${TAGS:+--tags "$TAGS"}
@@ -565,6 +572,7 @@ jobs:
           TAGS: ${{ inputs.git_k3s_tags }}
           # roles/k3s_apps (alert-forwarder, cert-manager DNS-01)
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ALERT_FORWARDER_TOKEN: ${{ secrets.ALERT_FORWARDER_TOKEN }}
           CF_DNS_API_TOKEN: ${{ secrets.CF_DNS_API_TOKEN }}
           # roles/k3s_apps (Homarr home board; the read-only PVE token feeds
           # its Proxmox health tile)

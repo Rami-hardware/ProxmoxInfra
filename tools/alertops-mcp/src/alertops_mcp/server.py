@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal
 
@@ -62,7 +63,7 @@ def build_server(cfg: Config | None = None, ops: AlertOps | None = None) -> MCPS
         ops = AlertOps(
             cfg, hosts, Store(cfg.state_dir), SSHExecutor(cfg, hosts),
             Alertmanager(cfg.alertmanager_url, t), Prometheus(cfg.prometheus_url, t),
-            Loki(cfg.loki_url, t), Forwarder(cfg.forwarder_url, t),
+            Loki(cfg.loki_url, t), Forwarder(cfg.forwarder_url, t, token=os.environ.get("ALERT_FORWARDER_TOKEN")),
         )
     mcp = MCPServer("alertops", instructions=INSTRUCTIONS, version="0.1.0")
 

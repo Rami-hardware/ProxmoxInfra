@@ -3,6 +3,8 @@
 Terraform/.terraform/
 Terraform/cloudflare/.terraform/
 *.tfstate.backup
+# Terraform's timestamped backups (terraform.tfstate.<n>.backup)
+*.tfstate.*.backup
 tfplan
 cfplan
 
@@ -14,7 +16,10 @@ trivy-k3s-result.json
 
 # Ansible / local tooling
 venv/
+.venv/
 *.retry
+__pycache__/
+*.egg-info/
 
 # Ansible local cache
 .ansible/

@@ -30,5 +30,9 @@
   ansible.builtin.template:
     src: alertmanager.yml.j2
     dest: "{{ alertmanager_config_dir }}/config.yml"
-    mode: '0644'
+    # Holds the alert-forwarder token: readable by Alertmanager's user
+    # (nobody, the data dir gid) only, not by every local user.
+    owner: root
+    group: "{{ alertmanager_data_dir_gid }}"
+    mode: '0640'
   notify: Reload Alertmanager

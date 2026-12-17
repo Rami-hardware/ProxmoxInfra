@@ -13,6 +13,9 @@ spec:
     metadata:
       labels:
         app: alert-forwarder
+      annotations:
+        # Roll the pod when the Secret's values change.
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
     spec:
       nodeSelector:
         kubernetes.io/hostname: {{ .Values.targetNode }}
@@ -22,9 +25,9 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - containerPort: {{ .Values.port }}
-          env:
-            - name: DISCORD_WEBHOOK_URL
-              value: "{{ .Values.discordWebhookUrl }}"
+          envFrom:
+            - secretRef:
+                name: alert-forwarder
           readinessProbe:
             httpGet:
               path: /healthz

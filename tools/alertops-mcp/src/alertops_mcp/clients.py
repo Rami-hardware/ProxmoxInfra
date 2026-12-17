@@ -97,6 +97,12 @@ class Loki(_Base):
 class Forwarder(_Base):
     name = "alert-forwarder"
 
+    def __init__(self, base_url: str, timeout: float, transport: httpx.AsyncBaseTransport | None = None,
+                 token: str | None = None):
+        super().__init__(base_url, timeout, transport)
+        if token:  # alert-forwarder's API_TOKEN (env ALERT_FORWARDER_TOKEN)
+            self.http.headers["Authorization"] = f"Bearer {token}"
+
     async def notes(self, fingerprint: str, notes: str) -> None:
         await self._request("POST", "/notes", json={"fingerprint": fingerprint, "notes": notes})
 

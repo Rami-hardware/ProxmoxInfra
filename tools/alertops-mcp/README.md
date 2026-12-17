@@ -34,7 +34,7 @@ Things the server **cannot** do: terraform, git, editing files, deleting PVs/PVC
 - **Remediate (all take `incident_id`, `reason`, `dry_run`):** `restart_k8s_workload`, `delete_k8s_pod`, `restart_systemd_unit`, `restart_docker_container`, `prune_container_images`, `vacuum_journal`, `reload_prometheus`
 - **Finish:** `verify_resolution`, `close_incident`, `escalate_incident`, `post_postmortem`
 
-Discord delivery goes through the existing `alert-forwarder`. If Alertmanager hasn't sent RESOLVED yet, the report is attached via `/notes` and rides that message. Otherwise it's a standalone `/report`.
+Discord delivery goes through the existing `alert-forwarder`. If Alertmanager hasn't sent RESOLVED yet, the report is attached via `/notes` and rides that message. Otherwise it's a standalone `/report`. Both need `ALERT_FORWARDER_TOKEN` (the GitHub secret of the same name) in the server's environment once the forwarder has a token; without it they get 401.
 
 ## Setup
 
