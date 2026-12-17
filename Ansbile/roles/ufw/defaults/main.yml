@@ -1,9 +1,10 @@
 ---
-# Incoming default. gateway-server: deny (only the listed ports are open).
-# The other k3s nodes run allow: they host services Ansible doesn't manage
-# (media's Samba/NFS shares), so there ufw only fences off the cluster ports
-# below. group_vars override this per host.
-ufw_default_incoming: deny
+# Incoming default: allow — the k3s nodes host services Ansible doesn't
+# manage (media's Samba/NFS shares, unbound, the ingress, the API), so ufw
+# only fences off the cluster ports below. gateway-server sets deny in its
+# group_vars (only its listed ports are open). Allow is the default on
+# purpose: a host that forgets the override must not lose its services.
+ufw_default_incoming: allow
 
 # The gateway's own resolver (AdGuard) is what fails while ufw is missing,
 # so it installs the package through public DNS. Off for the other nodes:
