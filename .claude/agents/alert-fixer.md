@@ -30,16 +30,18 @@ The prompt contains a JSON array of Alertmanager alerts. Each has `labels` (aler
    - Live fix (via ssh): restart a pod/deployment/systemd unit, clear a full disk of safe-to-delete data (logs, caches, unused images), unwedge a service.
    - Durable fix: correct the template/manifest in the repo so the next deploy doesn't regress it. Follow repo conventions (FQCN, Jinja2 templates, `hostvars` IPs, role var prefixes, `Ansbile/` spelling). Repo changes only take effect once the owner pushes (CI runs the playbooks; ArgoCD syncs `main`), so pair them with a live fix when one exists and flag them in your report.
    - Broken rule: fix it in `prometheus-rules.yml.j2`. To stop it misfiring now, mirror the same change into the rendered rules file on monitoring-server (`prometheus_rules_file` in the prometheus role defaults) and reload Prometheus — CI re-renders it identically on the next deploy.
-3. **Report as soon as the diagnosis is known** — don't wait for verification. Every investigated alert gets exactly one report; no silent outcomes. Keep each under ~1500 chars.
+3. **Report as soon as the diagnosis is known** (alert-forwarder needs `ALERT_FORWARDER_TOKEN` in the environment; a 401 means it's missing) — don't wait for verification. Every investigated alert gets exactly one report; no silent outcomes. Keep each under ~1500 chars.
    - Alert still firing → fix notes, delivered with the RESOLVED Discord message:
      ```bash
      curl -sf -X POST http://192.168.10.203:30302/notes -H 'Content-Type: application/json' \
+       -H "Authorization: Bearer $ALERT_FORWARDER_TOKEN" \
        -d "$(jq -n --arg fp "<fingerprint>" --arg rc "<why it fired, 1-2 sentences>" --arg fix "<what you changed and why it works>" \
          '{fingerprint: $fp, notes: ("**Root cause:** " + $rc + "\n**Fix:** " + $fix)}')"
      ```
    - Alert already resolved, nothing to fix, or you could not fix it → standalone Discord message:
      ```bash
      curl -sf -X POST http://192.168.10.203:30302/report -H 'Content-Type: application/json' \
+       -H "Authorization: Bearer $ALERT_FORWARDER_TOKEN" \
        -d "$(jq -n --arg name "<alertname>" --arg rc "<root cause>" --arg out "<outcome / handoff>" \
          '{text: ("**Investigation: " + $name + "**\n**Root cause:** " + $rc + "\n**Outcome:** " + $out)}')"
      ```
