@@ -30,7 +30,7 @@ spec:
     repoURL: ghcr.io/homarr-labs/charts
     chart: homarr
     # renovate: datasource=docker depName=ghcr.io/homarr-labs/charts/homarr
-    targetRevision: 8.29.1
+    targetRevision: 8.46.0
     helm:
       releaseName: homarr
       valuesObject:
