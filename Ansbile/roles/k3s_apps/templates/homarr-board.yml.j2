@@ -11,12 +11,12 @@
 # top-level section ("main"); app groups are titled boxes inside it.
 #
 # Base (desktop)                                 Mobile (phone)
-#   x: 0   3                       11          16      x: 0       4
-#      +---+------------------------+-----------+         +---------+
-#   y0 |clk| Media server (8 apps)  |   news    |      y0 | clock   |
-#   y2 |wea+-------------+----------+           |      y2 | weather |
-#      |   | Infra (5)   | Monit (3)|           |      y4 | Media   |  2 tile rows
-#   y4 +---+-------------+----------+-----------+      y7 | Infra   |  2 tile rows
+#   x: 0   3                          13      16      x: 0       4
+#      +---+-----------------------------+------+         +---------+
+#   y0 |clk| Media server (8 apps)       | news |      y0 | clock   |
+#   y2 |wea+-----------------+-----------+      |      y2 | weather |
+#      |   | Infra (7)       | Monit (3) |      |      y4 | Media   |  2 tile rows
+#   y4 +---+-----------------+-----------+------+      y7 | Infra   |  2 tile rows
 #      | Servers & CI: | Grafana    | Grafana   |     y10 | Monit   |
 #      | Proxmox health| memory     | CPU       |     y12 | Proxmox |
 #   y7 +---------------+------------+-----------+     y16 | news    |
@@ -35,7 +35,7 @@
 {# group key, title (max 20 chars), Base [x, y, w, h], Mobile [x, y, w, h],
    apps: [name, link, icon, description] #}
 {% set groups = [
-  ['media', 'Media server', [3, 0, 8, 2], [0, 4, 4, 3], [
+  ['media', 'Media server', [3, 0, 10, 2], [0, 4, 4, 3], [
     ['Jellyfin',    'https://jellyfin.' ~ lan,    'jellyfin',    'Movies & TV'],
     ['Seerr',       'https://seerr.' ~ lan,       'seerr',       'Request movies & shows'],
     ['Tracearr',    'https://tracearr.' ~ lan,    'tracearr',    'Jellyfin playback stats'],
@@ -45,14 +45,16 @@
     ['Bazarr',      'https://bazarr.' ~ lan,      'bazarr',      'Subtitles'],
     ['qBittorrent', 'https://qbittorrent.' ~ lan, 'qbittorrent', 'Downloads'],
   ]],
-  ['infra', 'Infrastructure', [3, 2, 5, 2], [0, 7, 4, 3], [
+  ['infra', 'Infrastructure', [3, 2, 7, 2], [0, 7, 4, 3], [
     ['Proxmox',      'https://server.' ~ lan,  'proxmox',      'Hypervisor'],
     ['ArgoCD',       'https://argocd.' ~ lan,  'argo-cd',      'GitOps deployments'],
     ['AdGuard Home', 'https://adguard.' ~ lan, 'adguard-home', 'DNS & ad blocking'],
+    ['Authelia',     'https://auth.' ~ lan,    'authelia',     'Login, 2FA devices'],
+    ['Vaultwarden',  'https://vault.' ~ lan,   'vaultwarden',  'Password manager'],
     ['Cloudflare',   'https://dash.cloudflare.com', 'cloudflare', 'Tunnel & DNS'],
     ['GitHub',       'https://github.com/Rami-hardware/ProxmoxInfra', 'github', 'This repo & CI'],
   ]],
-  ['monitoring', 'Monitoring', [8, 2, 3, 2], [0, 10, 4, 2], [
+  ['monitoring', 'Monitoring', [10, 2, 3, 2], [0, 10, 4, 2], [
     ['Grafana',      'https://grafana.' ~ lan,      'grafana',      'Dashboards & logs'],
     ['Prometheus',   'https://prometheus.' ~ lan,   'prometheus',   'Metrics (admin LAN only)'],
     ['Alertmanager', 'https://alertmanager.' ~ lan, 'alertmanager', 'Alerts (admin LAN only)'],
@@ -190,7 +192,7 @@ items:
     kind: rssFeed
     section: main
     at:
-      Base: {x: 11, y: 0, w: 5, h: 4}
+      Base: {x: 13, y: 0, w: 3, h: 4}
       Mobile: {x: 0, y: 16, w: 4, h: 4}
     options:
       feedUrls: {{ k3s_apps_homarr_news_feeds | to_json }}
