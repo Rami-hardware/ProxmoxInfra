@@ -90,6 +90,29 @@ spec:
         - protocol: TCP
           port: 8006
 ---
+# Homarr's AdGuard widget (DNS stats) calls the AdGuard API on the gateway
+# host (systemd, not a pod). The gateway's ufw lets media-server reach 8081
+# (group_vars/gateway-vm.yml ufw_host_allows); pod traffic leaves the node
+# source-NATed to its IP.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homarr-egress-adguard-api
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: homarr
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.200/32
+      ports:
+        - protocol: TCP
+          port: 8081
+---
 # Homarr and Tracearr sign in through Authelia's OIDC provider, and the
 # server side of that (discovery, token, userinfo) calls
 # https://auth.homelab.lan: the ingress-nginx VIP, which kube-proxy hands to

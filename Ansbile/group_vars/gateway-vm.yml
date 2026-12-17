@@ -11,6 +11,12 @@ ufw_ingress_only_ports:
 ufw_ingress_nodes:
   - git-k3s-server
   - monitoring-server
+# Single hosts that may reach a port (roles/ufw). The Homarr pod on
+# media-server reads AdGuard's stats for its DNS widget (pod traffic is
+# source-NATed to the node IP); argocd-apps/media/networkpolicy.yaml limits
+# that to the Homarr pod.
+ufw_host_allows:
+  - {port: 8081, from: media-server, comment: homarr adguard widget}
 # Open rules deleted on every run (nothing listens there any more).
 ufw_removed_ports:
   - 3000   # old Grafana NodePort rule

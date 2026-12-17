@@ -84,6 +84,16 @@
     comment: ingress-nginx
   loop: "{{ ufw_ingress_nodes | default([]) | product(ufw_ingress_only_ports | default([])) | list }}"
 
+# One port for one host (ufw_host_allows: [{port, from, comment}]).
+- name: Allow single hosts to reach a port
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port | string }}"
+    proto: tcp
+    src: "{{ hostvars[item.from]['ansible_host'] }}"
+    comment: "{{ item.comment | default(item.from) }}"
+  loop: "{{ ufw_host_allows | default([]) }}"
+
 # Promtail's metrics port, open to anyone; Promtail was replaced by Alloy.
 - name: Remove the old Promtail port rules
   community.general.ufw:
