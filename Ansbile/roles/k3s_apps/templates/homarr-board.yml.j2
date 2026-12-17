@@ -10,26 +10,25 @@
 # with no Mobile position (the Grafana graphs) is hidden on phones. One
 # top-level section ("main"); app groups are titled boxes inside it.
 #
-# Base (desktop)                                 Mobile (phone)
-#   x: 0   3                          13      16      x: 0       4
-#      +---+-----------------------------+------+         +---------+
-#   y0 |clk| Media server (8 apps)       | news |      y0 | clock   |
-#   y2 |wea+-----------------+-----------+      |      y2 | weather |
-#      |   | Infra (7)       | Monit (3) |      |      y4 | Media   |  2 tile rows
-#   y4 +-------+---+-------------+-----------+------+      y7 | Infra   |  2 tile rows
-#      |Calendar| Servers & CI: Proxmox health,   |     y10 | Monit   |
-#      |(Sonarr,| Grafana memory, Grafana CPU     |     y12 | Calendar|
-#   y7 +--------+---------------------------------+     y16 | Proxmox |
-#      | Downloads   | Seerr    |Prowlarr|AdGuard |     y20 | news    |
-#      | (qBit)      | requests |indexers|DNS     |     y24 | Download|
-#  y10 +-------------+----------+--------+--------+     y28 | Seerr   |
+# Layout arranged by hand in the Homarr UI (2026-12-17) and copied here.
+# Base (desktop)                                       Mobile (phone)
+#   x: 0   3        7        11  13     16              x: 0       4
+#      +---+--------+--------+---+------+                 +---------+
+#   y0 |clk|        | Infra  |Mon| news |              y0 | clock   |
+#   y2 |wea|Calendar+--------+---+      |              y2 | weather |
+#      |   |        | Media  |DNS|      |              y4 | Media   |
+#   y4 +---+--------+--------+---+--+---+              y7 | Infra   |
+#      | Servers & CI: Proxmox,     |Idx|Seerr|        y10 | Monit   |
+#      | Grafana memory + CPU       |   |reqs |        y12 | Calendar|
+#   y7 +----------------------------+---+-----+        y16 | Proxmox |
+#                                                     y20 | news    |
+#                                                     y28 | Seerr   |
 #                                                     y32 | Prowlarr|
 #                                                     y35 | AdGuard |
 #                                                     y38 +---------+
 #
-# A box is one row taller than the app tiles in it: its title and padding
-# take part of a row, and Homarr clips (desktop: stretches) a box whose tile
-# rows fill it exactly. Desktop boxes hold one row of tiles.
+# App boxes are 4 (Monitoring: 2) columns wide and 2 rows high, tiles
+# wrapping onto a second row in list order.
 # Spare cells in the boxes are for the live tiles (downloads queue, Jellyfin
 # now playing...) once Homarr has integrations and mesh access.
 {% set lan = local_dns_lan_domain %}
@@ -44,26 +43,26 @@
 {# group key, title (max 20 chars), Base [x, y, w, h], Mobile [x, y, w, h],
    apps: [name, link, icon, description] #}
 {% set groups = [
-  ['media', 'Media server', [3, 0, 10, 2], [0, 4, 4, 3], [
+  ['media', 'Media server', [7, 2, 4, 2], [0, 4, 4, 3], [
     ['Jellyfin',    'https://jellyfin.' ~ lan,    'jellyfin',    'Movies & TV'],
     ['Seerr',       'https://seerr.' ~ lan,       'seerr',       'Request movies & shows'],
     ['Tracearr',    'https://tracearr.' ~ lan,    'tracearr',    'Jellyfin playback stats'],
     ['Sonarr',      'https://sonarr.' ~ lan,      'sonarr',      'TV shows'],
-    ['Radarr',      'https://radarr.' ~ lan,      'radarr',      'Movies'],
-    ['Prowlarr',    'https://prowlarr.' ~ lan,    'prowlarr',    'Indexers'],
-    ['Bazarr',      'https://bazarr.' ~ lan,      'bazarr',      'Subtitles'],
     ['qBittorrent', 'https://qbittorrent.' ~ lan, 'qbittorrent', 'Downloads'],
+    ['Bazarr',      'https://bazarr.' ~ lan,      'bazarr',      'Subtitles'],
+    ['Prowlarr',    'https://prowlarr.' ~ lan,    'prowlarr',    'Indexers'],
+    ['Radarr',      'https://radarr.' ~ lan,      'radarr',      'Movies'],
   ]],
-  ['infra', 'Infrastructure', [3, 2, 7, 2], [0, 7, 4, 3], [
+  ['infra', 'Infrastructure', [7, 0, 4, 2], [0, 7, 4, 3], [
     ['Proxmox',      'https://server.' ~ lan,  'proxmox',      'Hypervisor'],
     ['ArgoCD',       'https://argocd.' ~ lan,  'argo-cd',      'GitOps deployments'],
     ['AdGuard Home', 'https://adguard.' ~ lan, 'adguard-home', 'DNS & ad blocking'],
     ['Authelia',     'https://auth.' ~ lan,    'authelia',     'Login, 2FA devices'],
-    ['Vaultwarden',  'https://vault.' ~ lan,   'vaultwarden',  'Password manager'],
-    ['Cloudflare',   'https://dash.cloudflare.com', 'cloudflare', 'Tunnel & DNS'],
     ['GitHub',       'https://github.com/Rami-hardware/ProxmoxInfra', 'github', 'This repo & CI'],
+    ['Cloudflare',   'https://dash.cloudflare.com', 'cloudflare', 'Tunnel & DNS'],
+    ['Vaultwarden',  'https://vault.' ~ lan,   'vaultwarden',  'Password manager'],
   ]],
-  ['monitoring', 'Monitoring', [10, 2, 3, 2], [0, 10, 4, 2], [
+  ['monitoring', 'Monitoring', [11, 0, 2, 2], [0, 10, 4, 2], [
     ['Grafana',      'https://grafana.' ~ lan,      'grafana',      'Dashboards & logs'],
     ['Prometheus',   'https://prometheus.' ~ lan,   'prometheus',   'Metrics (admin LAN only)'],
     ['Alertmanager', 'https://alertmanager.' ~ lan, 'alertmanager', 'Alerts (admin LAN only)'],
@@ -208,7 +207,7 @@ sections:
     title: "Servers & CI"
     parent: main
     at:
-      Base: {x: 4, y: 4, w: 12, h: 3}
+      Base: {x: 0, y: 4, w: 12, h: 3}
       Mobile: {x: 0, y: 16, w: 4, h: 4}
 
 items:
@@ -265,7 +264,7 @@ items:
     integrationsAny: true
     section: main
     at:
-      Base: {x: 0, y: 4, w: 4, h: 3}
+      Base: {x: 3, y: 0, w: 4, h: 4}
       Mobile: {x: 0, y: 12, w: 4, h: 4}
     options:
       releaseType: [inCinemas, digitalRelease]
@@ -274,34 +273,15 @@ items:
       showUnmonitored: false
 
 {% endif %}
-  # Live row (desktop y7): downloads, Seerr requests, indexers, DNS stats.
-  - key: downloads
-    kind: downloads
-    integrations: [qBittorrent]
-    section: main
-    at:
-      Base: {x: 0, y: 7, w: 6, h: 3}
-      Mobile: {x: 0, y: 24, w: 4, h: 4}
-    options:
-      columns: [name, progress, downSpeed, upSpeed, time, state]
-      defaultSort: progress
-      descendingDefaultSort: false
-      showCompletedUsenet: true
-      showCompletedTorrent: true
-      showCompletedHttp: true
-      activeTorrentThreshold: 0
-      categoryFilter: []
-      filterIsWhitelist: false
-      applyFilterToRatio: true
-      limitPerIntegration: 50
-
+  # Live widgets. The qBittorrent integration exists for a downloads widget,
+  # left off the board for now.
 {% if seerr %}
   - key: seerr-requests
     kind: mediaRequests-requestList
     integrations: [Seerr]
     section: main
     at:
-      Base: {x: 6, y: 7, w: 4, h: 3}
+      Base: {x: 14, y: 4, w: 2, h: 3}
       Mobile: {x: 0, y: 28, w: 4, h: 4}
     options:
       linksTargetNewTab: true
@@ -315,7 +295,7 @@ items:
     integrations: [Prowlarr]
     section: main
     at:
-      Base: {x: 10, y: 7, w: 3, h: 3}
+      Base: {x: 12, y: 4, w: 2, h: 3}
       Mobile: {x: 0, y: 32, w: 4, h: 3}
     options:
       openIndexerSiteInNewTab: true
@@ -326,7 +306,7 @@ items:
     integrations: [AdGuard Home]
     section: main
     at:
-      Base: {x: 13, y: 7, w: 3, h: 3}
+      Base: {x: 11, y: 2, w: 2, h: 2}
       Mobile: {x: 0, y: 35, w: 4, h: 3}
     options:
       usePiHoleColors: true
