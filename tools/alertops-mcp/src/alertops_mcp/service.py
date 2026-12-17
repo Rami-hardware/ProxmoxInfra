@@ -206,6 +206,20 @@ class AlertOps:
             raise ValidationError(f"namespace {namespace!r} not readable; allowed: {sorted(self.cfg.kubernetes.read_namespaces)}")
         return namespace
 
+    def _only_read_ns(self, res: CmdResult) -> CmdResult:
+        """Drop rows of an all-namespaces (-A) listing outside read_namespaces.
+
+        kubectl can't take a namespace list, so -A runs cluster-wide and the
+        rows are filtered here; the first column of -A output is NAMESPACE.
+        """
+        lines = res.stdout.splitlines()
+        if lines and lines[0].split()[:1] == ["NAMESPACE"]:
+            allowed = self.cfg.kubernetes.read_namespaces
+            res.stdout = "\n".join([lines[0], *(ln for ln in lines[1:] if ln.split()[:1] and ln.split()[0] in allowed)])
+        else:
+            res.stdout = ""  # unexpected shape: show nothing rather than unfiltered rows
+        return res
+
     async def k8s_get(self, resource: str, namespace: str | None, name: str | None,
                       label_selector: str | None, output: str) -> str:
         resource = v.k8s_resource(resource)
@@ -216,7 +230,10 @@ class AlertOps:
         args = ["get", resource]
         if name:
             args.append(v.k8s_name(name))
+        all_ns = resource not in v.CLUSTER_SCOPED and not namespace
         if resource not in v.CLUSTER_SCOPED:
+            if all_ns and name:
+                raise ValidationError("namespace is required with a name")
             args += ["-n", self._read_ns(namespace)] if namespace else ["-A"]
         if label_selector:
             args += ["-l", v.label_selector(label_selector)]
@@ -225,7 +242,8 @@ class AlertOps:
         args += ["-o", output]
         if output == "yaml":
             args += ["--show-managed-fields=false"]
-        return (await self.ex.kubectl(args)).render()
+        res = await self.ex.kubectl(args)
+        return (self._only_read_ns(res) if all_ns else res).render()
 
     async def k8s_describe(self, resource: str, namespace: str | None, name: str) -> str:
         resource = v.k8s_resource(resource)
@@ -260,9 +278,11 @@ class AlertOps:
         if kind not in ("pods", "nodes"):
             raise ValidationError("kind must be 'pods' or 'nodes'")
         args = ["top", kind]
+        all_ns = kind == "pods" and not namespace
         if kind == "pods":
             args += ["-n", self._read_ns(namespace)] if namespace else ["-A"]
-        return (await self.ex.kubectl(args)).render()
+        res = await self.ex.kubectl(args)
+        return (self._only_read_ns(res) if all_ns else res).render()
 
     # ══ investigate: hosts (read-only) ═══════════════════════════════════
     def _priv(self, host: str, argv: list[str]) -> list[str]:
