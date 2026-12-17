@@ -103,9 +103,10 @@ spec:
             limits:
               memory: "768Mi"
               cpu: "400m"
-          # startupProbe: up to 5 min for a slow first start before liveness
-          # counts; liveness restarts after 3 min of failures; readiness takes
-          # the pod out of its Service while it doesn't answer.
+          # startupProbe: up to 15 min before liveness counts (a version
+          # upgrade can run a DB migration); liveness restarts after 3 min of
+          # failures; readiness takes the pod out of its Service while it
+          # doesn't answer.
           startupProbe:
             httpGet:
               path: /ping
@@ -115,7 +116,7 @@ spec:
                 - name: Host
                   value: localhost
             periodSeconds: 10
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet:
               path: /ping
