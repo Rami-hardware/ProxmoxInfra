@@ -1,7 +1,33 @@
 ---
-# Ports the k3s nodes use to talk to each other; tasks/main.yml opens them to
-# ufw_cluster_nodes (set in the host's group_vars) and nobody else.
+# Incoming default. gateway-server: deny (only the listed ports are open).
+# The other k3s nodes run allow: they host services Ansible doesn't manage
+# (media's Samba/NFS shares), so there ufw only fences off the cluster ports
+# below. group_vars override this per host.
+ufw_default_incoming: deny
+
+# The gateway's own resolver (AdGuard) is what fails while ufw is missing,
+# so it installs the package through public DNS. Off for the other nodes:
+# the swap would leave them with nameserver 127.0.0.1 and no resolver there.
+ufw_install_via_public_dns: false
+
+# The k3s nodes: the only sources allowed to reach the ports below.
+ufw_cluster_nodes:
+  - gateway-server
+  - git-k3s-server
+  - media-server
+  - monitoring-server
+
+# Ports only the cluster itself uses. Allowed from ufw_cluster_nodes (and the
+# pod network, see tasks), denied to everyone else — Flannel VXLAN has no
+# authentication (a LAN host could inject packets into the pod network past
+# every NetworkPolicy), the kubelet runs pods, and MetalLB runs in L2 mode so
+# nothing outside needs its memberlist or the FRR (frr-k8s) BFD/vty ports.
 ufw_cluster_node_ports:
   - {port: "8472", proto: udp, comment: flannel vxlan}
   - {port: "7946", proto: tcp, comment: metallb memberlist}
   - {port: "7946", proto: udp, comment: metallb memberlist}
+  - {port: "10250", proto: tcp, comment: kubelet}
+  - {port: "2623", proto: tcp, comment: frr mgmtd vty}
+  - {port: "3784", proto: udp, comment: frr bfd}
+  - {port: "4784", proto: udp, comment: frr bfd}
+  - {port: "7784", proto: udp, comment: frr bfd}

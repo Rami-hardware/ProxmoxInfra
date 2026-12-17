@@ -7,7 +7,9 @@
   register: ufw_binary
 
 - name: Temporarily use public DNS for package installation
-  when: not ufw_binary.stat.exists
+  when:
+    - not ufw_binary.stat.exists
+    - ufw_install_via_public_dns
   ansible.builtin.copy:
     dest: /etc/resolv.conf
     content: |
@@ -25,7 +27,9 @@
     update_cache: true
 
 - name: Restore resolv.conf to AdGuard
-  when: not ufw_binary.stat.exists
+  when:
+    - not ufw_binary.stat.exists
+    - ufw_install_via_public_dns
   ansible.builtin.copy:
     dest: /etc/resolv.conf
     content: |
@@ -113,9 +117,8 @@
     rule: allow
     src: 10.43.0.0/16
 
-# Node-to-node only: Flannel VXLAN is unauthenticated (anyone who can send
-# to 8472/udp can inject packets into the pod network, past every
-# NetworkPolicy), and MetalLB's memberlist has no business with the LAN.
+# The cluster-only ports (defaults/main.yml: VXLAN, memberlist, kubelet,
+# FRR) from the k3s nodes; pods are already allowed by the rule above.
 - name: Allow K3s node-to-node traffic from the cluster nodes only
   community.general.ufw:
     rule: allow
@@ -135,6 +138,17 @@
     delete: true
   loop: "{{ ufw_cluster_node_ports + [{'port': '8765', 'proto': 'tcp'}] }}"
 
+# After the allows (ufw takes the first matching rule): everyone else is
+# refused. Needed where the incoming default is allow; harmless on deny.
+# A new allow for one of these ports must be inserted above these rules.
+- name: Deny the cluster-only ports to everyone else
+  community.general.ufw:
+    rule: deny
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }} (cluster only)"
+  loop: "{{ ufw_cluster_node_ports }}"
+
 - name: Set UFW forward policy to accept for K3s pod routing
   ansible.builtin.lineinfile:
     path: /etc/default/ufw
@@ -142,7 +156,7 @@
     line: 'DEFAULT_FORWARD_POLICY="ACCEPT"'
   register: ufw_forward_policy
 
-- name: Enable UFW (if not already)
+- name: Enable UFW (if not already)  # noqa: args[module] (templated policy)
   community.general.ufw:
     state: enabled
-    policy: deny
+    policy: "{{ ufw_default_incoming }}"
