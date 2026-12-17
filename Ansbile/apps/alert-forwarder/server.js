@@ -56,6 +56,40 @@ async function sendToDiscord(chunk, attempt = 1, mention = false) {
   }
 }
 
+// Pack pieces (alert messages, report paragraphs) into Discord messages of at
+// most CHUNK_LIMIT chars (Discord rejects content over 2000 — or empty — with a
+// 400). A piece longer than the limit is cut, at a line break where one is
+// near, so one long fix report can't make the whole message bounce.
+const CHUNK_LIMIT = 1900;
+
+function splitLong(piece) {
+  const parts = [];
+  let rest = piece;
+  while (rest.length > CHUNK_LIMIT) {
+    let cut = rest.lastIndexOf('\n', CHUNK_LIMIT);
+    if (cut < CHUNK_LIMIT / 2) cut = CHUNK_LIMIT;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut).replace(/^\n+/, '');
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+function toChunks(pieces) {
+  const chunks = [];
+  let current = '';
+  for (const part of pieces.flatMap(splitLong)) {
+    if (current && current.length + 2 + part.length > CHUNK_LIMIT) {
+      chunks.push(current);
+      current = part;
+    } else {
+      current = current ? current + '\n\n' + part : part;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.filter(c => c.trim());
+}
+
 app.post('/alertmanager', async (req, res) => {
   const alerts = req.body?.alerts; // Express 5: no JSON body = undefined body
 
@@ -85,18 +119,7 @@ app.post('/alertmanager', async (req, res) => {
   });
   if (mention) messages[0] = `@here ${messages[0]}`;
 
-  // Chunk messages to stay under Discord's 2000 char limit per message
-  const chunks = [];
-  let current = '';
-  for (const msg of messages) {
-    if ((current + '\n\n' + msg).length > 1900) {
-      chunks.push(current);
-      current = msg;
-    } else {
-      current = current ? current + '\n\n' + msg : msg;
-    }
-  }
-  if (current) chunks.push(current);
+  const chunks = toChunks(messages);
 
   // Respond to Alertmanager immediately — don't make it wait on Discord's rate limit.
   // Alertmanager's own retry-on-failure logic isn't useful here anyway (it gives up
@@ -146,17 +169,7 @@ app.post('/report', async (req, res) => {
     return res.status(400).send('Expected JSON body: {"text": "<markdown report>"}');
   }
 
-  const chunks = [];
-  let current = '';
-  for (const para of text.split(/\n\n+/)) {
-    if ((current + '\n\n' + para).length > 1900) {
-      chunks.push(current);
-      current = para;
-    } else {
-      current = current ? current + '\n\n' + para : para;
-    }
-  }
-  if (current) chunks.push(current);
+  const chunks = toChunks(text.split(/\n\n+/));
 
   res.status(200).send(`Accepted report, forwarding ${chunks.length} chunk(s)`);
 
