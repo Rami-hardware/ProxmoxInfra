@@ -78,6 +78,9 @@ spec:
               - cluster.local/ns/media/sa/sonarr
               - cluster.local/ns/media/sa/radarr
               - cluster.local/ns/media/sa/scraparr
+              # Homarr (board widgets). Its Helm chart can't set a
+              # ServiceAccount, so it runs as "default" — the only media pod that does.
+              - cluster.local/ns/media/sa/default
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -97,6 +100,9 @@ spec:
               - cluster.local/ns/media/sa/sonarr
               - cluster.local/ns/media/sa/radarr
               - cluster.local/ns/monitoring/sa/qbittorrent-exporter
+              # Homarr (board widgets). Its Helm chart can't set a
+              # ServiceAccount, so it runs as "default" — the only media pod that does.
+              - cluster.local/ns/media/sa/default
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -149,6 +155,9 @@ spec:
         - source:
             principals:
               - cluster.local/ns/media/sa/scraparr
+              # Homarr (board widgets). Its Helm chart can't set a
+              # ServiceAccount, so it runs as "default" — the only media pod that does.
+              - cluster.local/ns/media/sa/default
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy

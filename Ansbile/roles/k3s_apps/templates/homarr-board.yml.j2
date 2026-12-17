@@ -20,8 +20,12 @@
 #      |Calendar| Servers & CI: Proxmox health,   |     y10 | Monit   |
 #      |(Sonarr,| Grafana memory, Grafana CPU     |     y12 | Calendar|
 #   y7 +--------+---------------------------------+     y16 | Proxmox |
-#                                                     y20 | news    |
-#                                                     y24 +---------+
+#      | Downloads   | Seerr    |Prowlarr|AdGuard |     y20 | news    |
+#      | (qBit)      | requests |indexers|DNS     |     y24 | Download|
+#  y10 +-------------+----------+--------+--------+     y28 | Seerr   |
+#                                                     y32 | Prowlarr|
+#                                                     y35 | AdGuard |
+#                                                     y38 +---------+
 #
 # A box is one row taller than the app tiles in it: its title and padding
 # take part of a row, and Homarr clips (desktop: stretches) a box whose tile
@@ -32,6 +36,8 @@
 {% set pve = k3s_apps_homarr_pve_token | length > 0 %}
 {% set sonarr = k3s_apps_homarr_sonarr_api_key | length > 0 %}
 {% set radarr = k3s_apps_homarr_radarr_api_key | length > 0 %}
+{% set seerr = k3s_apps_homarr_seerr_api_key | length > 0 %}
+{% set prowlarr = k3s_apps_homarr_prowlarr_api_key | length > 0 %}
 {# Grafana "Homelab — Nodes" panels, every node-exporter host (VMs + runners). #}
 {% set grafana_panel = k3s_apps_homarr_grafana_url ~ '/d-solo/homelab-infra/infra?orgId=1&var-node=$__all&from=now-6h&to=now&refresh=1m&theme=dark&panelId=' %}
 {% set icon = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/' %}
@@ -146,9 +152,34 @@ integrations:
     secrets:
       - {kind: apiKey, env: HOMARR_RADARR_API_KEY}
 {% endif %}
-{% if not (pve or sonarr or radarr) %}
-  []
+{% if seerr %}
+  - name: Seerr
+    kind: seerr
+    url: "{{ k3s_apps_homarr_seerr_url }}"
+    secrets:
+      - {kind: apiKey, env: HOMARR_SEERR_API_KEY}
 {% endif %}
+{% if prowlarr %}
+  - name: Prowlarr
+    kind: prowlarr
+    url: "{{ k3s_apps_homarr_prowlarr_url }}"
+    secrets:
+      - {kind: apiKey, env: HOMARR_PROWLARR_API_KEY}
+{% endif %}
+  # Whitelisted (qBittorrent: pod network; AdGuard: no users) — the
+  # username/password are placeholders Homarr insists on.
+  - name: qBittorrent
+    kind: qBittorrent
+    url: "{{ k3s_apps_homarr_qbittorrent_url }}"
+    secrets:
+      - {kind: username, value: homarr}
+      - {kind: password, value: whitelisted}
+  - name: AdGuard Home
+    kind: adGuardHome
+    url: "{{ k3s_apps_homarr_adguard_url }}"
+    secrets:
+      - {kind: username, value: homarr}
+      - {kind: password, value: no-users}
 
 apps:
 {% for g in groups %}
@@ -243,6 +274,64 @@ items:
       showUnmonitored: false
 
 {% endif %}
+  # Live row (desktop y7): downloads, Seerr requests, indexers, DNS stats.
+  - key: downloads
+    kind: downloads
+    integrations: [qBittorrent]
+    section: main
+    at:
+      Base: {x: 0, y: 7, w: 6, h: 3}
+      Mobile: {x: 0, y: 24, w: 4, h: 4}
+    options:
+      columns: [name, progress, downSpeed, upSpeed, time, state]
+      defaultSort: progress
+      descendingDefaultSort: false
+      showCompletedUsenet: true
+      showCompletedTorrent: true
+      showCompletedHttp: true
+      activeTorrentThreshold: 0
+      categoryFilter: []
+      filterIsWhitelist: false
+      applyFilterToRatio: true
+      limitPerIntegration: 50
+
+{% if seerr %}
+  - key: seerr-requests
+    kind: mediaRequests-requestList
+    integrations: [Seerr]
+    section: main
+    at:
+      Base: {x: 6, y: 7, w: 4, h: 3}
+      Mobile: {x: 0, y: 28, w: 4, h: 4}
+    options:
+      linksTargetNewTab: true
+      statusFilter: [pending, approved, declined, failed, completed]
+      recentDays: 0
+
+{% endif %}
+{% if prowlarr %}
+  - key: indexers
+    kind: indexerManager
+    integrations: [Prowlarr]
+    section: main
+    at:
+      Base: {x: 10, y: 7, w: 3, h: 3}
+      Mobile: {x: 0, y: 32, w: 4, h: 3}
+    options:
+      openIndexerSiteInNewTab: true
+
+{% endif %}
+  - key: dns
+    kind: dnsHoleSummary
+    integrations: [AdGuard Home]
+    section: main
+    at:
+      Base: {x: 13, y: 7, w: 3, h: 3}
+      Mobile: {x: 0, y: 35, w: 4, h: 3}
+    options:
+      usePiHoleColors: true
+      layout: column
+
 {% if pve %}
   # Proxmox cluster view: the host, every VM and every CI runner LXC with
   # CPU, memory, disk and uptime.

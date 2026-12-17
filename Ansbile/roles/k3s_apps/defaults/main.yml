@@ -128,6 +128,16 @@ k3s_apps_homarr_sonarr_api_key: "{{ lookup('env', 'SONARR_API_KEY') | default(''
 k3s_apps_homarr_radarr_api_key: "{{ lookup('env', 'RADARR_API_KEY') | default('', true) }}"
 k3s_apps_homarr_sonarr_url: http://sonarr.media.svc.cluster.local:8989
 k3s_apps_homarr_radarr_url: http://radarr.media.svc.cluster.local:7878
+# Live widgets. Seerr / Prowlarr keys are the CI secrets OVERSEERR_API_KEY /
+# PROWLARR_API_KEY (no key -> no widget). qBittorrent trusts the pod network
+# and AdGuard has no users, so those two need no secret (Homarr still wants
+# a username/password; any value works).
+k3s_apps_homarr_seerr_api_key: "{{ lookup('env', 'OVERSEERR_API_KEY') | default('', true) }}"
+k3s_apps_homarr_prowlarr_api_key: "{{ lookup('env', 'PROWLARR_API_KEY') | default('', true) }}"
+k3s_apps_homarr_seerr_url: http://seerr.media.svc.cluster.local:5055
+k3s_apps_homarr_prowlarr_url: http://prowlarr.media.svc.cluster.local:9696
+k3s_apps_homarr_qbittorrent_url: http://qbittorrent.media.svc.cluster.local:8080
+k3s_apps_homarr_adguard_url: "http://{{ hostvars['gateway-server']['ansible_host'] }}:8081"
 # Grafana panels embedded on the board (dashboard uid homelab-infra).
 k3s_apps_homarr_grafana_url: "https://grafana.{{ local_dns_lan_domain }}"
 # Movie & TV news and releases (all checked reachable from the Homarr pod).
