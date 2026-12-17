@@ -127,6 +127,30 @@ spec:
               # VM only has ~1 allocatable core — a 2-core limit was fiction
               # that made the node's CPU limits sum to ~280% of allocatable
               cpu: "900m"
+          # startupProbe: up to 5 min for a slow first start before liveness
+          # counts; liveness restarts after 3 min of failures; readiness takes
+          # the pod out of its Service while it doesn't answer.
+          # Liveness/startup use /-/healthy: /-/ready is 503 during WAL replay,
+          # which must keep it out of the Service but never restart it.
+          startupProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9090
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
       volumes:
         - name: config
           persistentVolumeClaim:

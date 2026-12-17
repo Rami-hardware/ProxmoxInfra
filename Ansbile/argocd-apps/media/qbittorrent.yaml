@@ -117,6 +117,28 @@ spec:
             limits:
               memory: "2Gi"
               cpu: "1000m"
+          # startupProbe: up to 5 min for a slow first start before liveness
+          # counts; liveness restarts after 3 min of failures; readiness takes
+          # the pod out of its Service while it doesn't answer.
+          startupProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
       volumes:
         - name: config
           persistentVolumeClaim:

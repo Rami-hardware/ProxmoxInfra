@@ -129,3 +129,32 @@ def test_inventory_parsing(env):
     assert env.ops.hosts["media-server"].address == "10.0.0.201"
     assert env.ops.hosts["host-node"].user == "root"
     assert "gateway-vm" not in env.ops.hosts  # :children entries are groups, not hosts
+
+
+async def test_all_namespaces_listing_drops_unreadable_namespaces(env):
+    env.ex.responses["get pods -A"] = (
+        "NAMESPACE   NAME   READY\n"
+        "media       sonarr-1   1/1\n"
+        "terraform   tf-1       1/1\n"
+        "trivy-system scan-1    1/1"
+    )
+    out = await env.ops.k8s_get("pods", None, None, None, "wide")
+    assert "sonarr-1" in out
+    assert "tf-1" not in out and "scan-1" not in out
+
+
+async def test_top_pods_all_namespaces_filtered(env):
+    env.ex.responses["top pods -A"] = "NAMESPACE NAME CPU\nmedia a 1m\nterraform b 1m"
+    out = await env.ops.k8s_top("pods", None)
+    assert " a " in f" {out} " and "terraform" not in out
+
+
+async def test_all_namespaces_unexpected_output_shows_no_rows(env):
+    env.ex.responses["get pods -A"] = "terraform tf-1 1/1"
+    out = await env.ops.k8s_get("pods", None, None, None, "wide")
+    assert "tf-1" not in out
+
+
+async def test_get_by_name_needs_namespace(env):
+    with pytest.raises(ValidationError, match="namespace is required"):
+        await env.ops.k8s_get("pods", None, "sonarr-1", None, "wide")

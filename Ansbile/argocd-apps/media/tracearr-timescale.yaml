@@ -107,6 +107,25 @@ spec:
             limits:
               memory: "1Gi"
               cpu: "1000m"
+          # startupProbe: up to 5 min for a slow first start before liveness
+          # counts; liveness restarts after 3 min of failures; readiness takes
+          # the pod out of its Service while it doesn't answer.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
       volumes:
         - name: data
           persistentVolumeClaim:

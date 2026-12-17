@@ -113,6 +113,30 @@ spec:
               memory: "3Gi"
               cpu: "3000m"
               gpu.intel.com/i915: "1"
+          # startupProbe: up to 60 min before liveness counts (a version
+          # upgrade migrates the library DB, which can take a long time on a
+          # big library; killing it mid-migration risks the DB); liveness
+          # restarts after 3 min of failures; readiness takes the pod out of
+          # its Service while it doesn't answer.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8096
+            periodSeconds: 10
+            failureThreshold: 360
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8096
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8096
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
       volumes:
         - name: config
           persistentVolumeClaim:
