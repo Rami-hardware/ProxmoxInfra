@@ -17,6 +17,10 @@ ufw_ingress_nodes:
 # that to the Homarr pod.
 ufw_host_allows:
   - {port: 8081, from: media-server, comment: homarr adguard widget}
+# AdGuard is this host's resolver, so ufw installs through public DNS.
+ufw_install_via_public_dns: true
+# Default deny: only the ports listed here are open (roles/ufw).
+ufw_default_incoming: deny
 # Open rules deleted on every run (nothing listens there any more).
 ufw_removed_ports:
   - 3000   # old Grafana NodePort rule

@@ -53,9 +53,17 @@ access_control:
       networks: [10.42.3.0/24]
   rules:
     # The blackbox probes skip the login (they would otherwise follow the
-    # redirect to this portal, get 200 and never see an app down).
+    # redirect to this portal, get 200 and never see an app down) — but only
+    # for what they fetch: GET of the landing page (or Tempo's /ready). Every
+    # pod on monitoring-server shares that range, and other pods can claim it
+    # in X-Forwarded-For (ingress-nginx trusts the pod network for
+    # cloudflared), so the bypass must never reach an app's API or settings.
     - domain: '*.homelab.lan'
       networks: [probes]
+      methods: [GET, HEAD]
+      resources:
+        - '^/$'
+        - '^/ready$'
       policy: bypass
     - domain: '*.homelab.lan'
       subject: 'group:admins'

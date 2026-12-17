@@ -7,7 +7,9 @@
   register: ufw_binary
 
 - name: Temporarily use public DNS for package installation
-  when: not ufw_binary.stat.exists
+  when:
+    - not ufw_binary.stat.exists
+    - ufw_install_via_public_dns
   ansible.builtin.copy:
     dest: /etc/resolv.conf
     content: |
@@ -25,7 +27,9 @@
     update_cache: true
 
 - name: Restore resolv.conf to AdGuard
-  when: not ufw_binary.stat.exists
+  when:
+    - not ufw_binary.stat.exists
+    - ufw_install_via_public_dns
   ansible.builtin.copy:
     dest: /etc/resolv.conf
     content: |
@@ -35,6 +39,32 @@
     owner: root
     group: root
     mode: '0644'
+
+# ufw.conf can say ENABLED=yes while ufw's chains aren't loaded (media had
+# that: an old ufw setup whose rules were flushed and never reloaded). Every
+# rule change then fails with "problem running" (ufw tries to reload chains
+# that don't exist). Mark it disabled so the tasks below only edit the rule
+# files, and the Enable task at the end loads everything in one go.
+- name: Check whether ufw's chains are loaded
+  ansible.builtin.command: iptables -n -L ufw-user-input
+  register: ufw_chains
+  changed_when: false
+  failed_when: false
+
+- name: Mark ufw disabled until the rules below are written
+  ansible.builtin.lineinfile:
+    path: /etc/ufw/ufw.conf
+    regexp: '^ENABLED='
+    line: ENABLED=no
+  when: ufw_chains.rc != 0
+
+# Before any rule and before enabling: an old /etc/default/ufw may say DROP
+# (media's did), which would cut off its unmanaged services the moment ufw
+# loads.
+- name: Set the incoming default policy
+  community.general.ufw:
+    default: "{{ ufw_default_incoming }}"
+    direction: incoming
 
 - name: Allow SSH
   community.general.ufw:
@@ -103,12 +133,6 @@
     delete: true
   loop: [tcp, udp, any]
 
-- name: Allow Falco metrics scraping
-  community.general.ufw:
-    rule: allow
-    port: "8765"
-    proto: tcp
-
 - name: Allow K3s pod network
   community.general.ufw:
     rule: allow
@@ -119,23 +143,37 @@
     rule: allow
     src: 10.43.0.0/16
 
-- name: Allow K3s Flannel VXLAN traffic between nodes
+# The cluster-only ports (defaults/main.yml: VXLAN, memberlist, kubelet,
+# FRR) from the k3s nodes; pods are already allowed by the rule above.
+- name: Allow K3s node-to-node traffic from the cluster nodes only
   community.general.ufw:
     rule: allow
-    port: "8472"
-    proto: udp
+    port: "{{ item.1.port }}"
+    proto: "{{ item.1.proto }}"
+    src: "{{ hostvars[item.0]['ansible_host'] }}"
+    comment: "{{ item.1.comment }}"
+  loop: "{{ ufw_cluster_nodes | default([]) | product(ufw_cluster_node_ports) | list }}"
 
-- name: Allow MetalLB speaker memberlist traffic between nodes (TCP)
+# Added after the rules above, so the nodes never lose the path. Falco's
+# 8765 is here too: Falco was never deployed, nothing listens or scrapes it.
+- name: Remove the old open node-to-node and Falco rules
   community.general.ufw:
     rule: allow
-    port: "7946"
-    proto: tcp
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    delete: true
+  loop: "{{ ufw_cluster_node_ports + [{'port': '8765', 'proto': 'tcp'}] }}"
 
-- name: Allow MetalLB speaker memberlist traffic between nodes (UDP)
+# After the allows (ufw takes the first matching rule): everyone else is
+# refused. Needed where the incoming default is allow; harmless on deny.
+# A new allow for one of these ports must be inserted above these rules.
+- name: Deny the cluster-only ports to everyone else
   community.general.ufw:
-    rule: allow
-    port: "7946"
-    proto: udp
+    rule: deny
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }} (cluster only)"
+  loop: "{{ ufw_cluster_node_ports }}"
 
 - name: Set UFW forward policy to accept for K3s pod routing
   ansible.builtin.lineinfile:
@@ -147,4 +185,10 @@
 - name: Enable UFW (if not already)
   community.general.ufw:
     state: enabled
-    policy: deny
+
+# Media's unit was enabled yet never ran this boot, leaving ufw unloaded.
+- name: Load ufw at boot
+  ansible.builtin.systemd_service:
+    name: ufw
+    enabled: true
+    state: started

@@ -5,6 +5,7 @@
   roles:
     - { role: ssh_access, tags: [ssh_access] }
     - { role: common, tags: [common] }
+    - { role: ufw, tags: [ufw] }
     - { role: dns, tags: [dns] }
     - { role: k3s_server, tags: [k3s_server] }
     - { role: k3s_apps, tags: [k3s_apps] }
