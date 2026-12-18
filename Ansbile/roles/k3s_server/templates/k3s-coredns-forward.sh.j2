@@ -1,0 +1,35 @@
+#!/bin/bash
+# Managed by Ansible (roles/k3s_server).
+# k3s re-applies its stock coredns ConfigMap on every server start (reboot,
+# upgrade, config change), which puts `forward . /etc/resolv.conf` back and
+# sends pod DNS past AdGuard. Swap that line for the homelab upstreams.
+# policy sequential: AdGuard first, unbound next, public DNS only on transport
+# failure. Idempotent: prints "patched" only when it changed the ConfigMap.
+# CoreDNS's reload plugin picks the new Corefile up on its own.
+set -euo pipefail
+
+KUBECTL="/usr/local/bin/k3s kubectl"
+STOCK='forward . /etc/resolv.conf'
+FWD='forward . {{ hostvars['gateway-server']['ansible_host'] }} {{ k3s_server_secondary_dns }} {{ k3s_server_public_dns_fallback }} {\n    policy sequential\n    }'
+
+corefile=""
+for _ in $(seq 60); do
+  if corefile=$($KUBECTL -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' 2>/dev/null); then
+    break
+  fi
+  sleep 5
+done
+if [ -z "$corefile" ]; then
+  echo "coredns ConfigMap not readable" >&2
+  exit 1
+fi
+
+case "$corefile" in
+  *"$STOCK"*) ;;
+  *) echo "already patched"; exit 0 ;;
+esac
+
+$KUBECTL -n kube-system get configmap coredns -o yaml \
+  | sed "s|$STOCK|$FWD|g" \
+  | $KUBECTL apply -f - >/dev/null
+echo "patched"
