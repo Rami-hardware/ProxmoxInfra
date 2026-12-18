@@ -1,0 +1,12 @@
+# Managed by Ansible (roles/k3s_server).
+# k3s resets the coredns ConfigMap shortly after it starts, so check on a
+# short interval rather than once at boot: a reset is undone within ~2 min.
+[Unit]
+Description=Keep the CoreDNS forward on the homelab resolvers
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target

@@ -149,34 +149,37 @@
 # policy sequential: prefer AdGuard, only fall back to public DNS on transport
 # failure. The default random policy would send ~50% of homelab.lan queries to
 # public resolvers (NXDOMAIN) if both upstreams were listed.
-# The re-apply always printed "configured" (kubectl's last-applied annotation
-# churn), which rolled CoreDNS on every deploy. Only patch when the stock
-# forward line is back, i.e. k3s reset the configmap.
-- name: Read current CoreDNS Corefile
-  ansible.builtin.command:
-    cmd: k3s kubectl get configmap coredns -n kube-system -o jsonpath='{.data.Corefile}'
-  register: k3s_server_coredns_current
-  changed_when: false
-  retries: 12
-  delay: 5
-  until: k3s_server_coredns_current.rc == 0
+# k3s resets the coredns ConfigMap to the stock `forward . /etc/resolv.conf`
+# on every server start (reboot, upgrade), not only on deploys — so the patch
+# lives in a script a systemd timer re-runs every 2 min, and the play just
+# runs it once. It only patches when the stock line is back, so it doesn't
+# roll CoreDNS on every deploy.
+- name: Install the CoreDNS forward patch script
+  ansible.builtin.template:
+    src: k3s-coredns-forward.sh.j2
+    dest: /usr/local/sbin/k3s-coredns-forward
+    mode: '0755'
+
+- name: Install the CoreDNS forward patch service and timer
+  ansible.builtin.template:
+    src: "k3s-coredns-forward.{{ item }}.j2"
+    dest: "/etc/systemd/system/k3s-coredns-forward.{{ item }}"
+    mode: '0644'
+  loop: [service, timer]
+  register: k3s_server_coredns_units
+
+- name: Enable the CoreDNS forward patch timer
+  ansible.builtin.systemd:
+    name: k3s-coredns-forward.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ k3s_server_coredns_units is changed }}"
 
 - name: Patch CoreDNS to forward non-cluster DNS to AdGuard on the gateway
-  when: "'forward . /etc/resolv.conf' in k3s_server_coredns_current.stdout"
-  ansible.builtin.shell:
-    cmd: |
-      set -o pipefail
-      GW_IP={{ hostvars['gateway-server']['ansible_host'] }}
-      FWD="forward . ${GW_IP} {{ k3s_server_secondary_dns }} {{ k3s_server_public_dns_fallback }} {\n    policy sequential\n    }"
-      k3s kubectl get configmap coredns -n kube-system -o yaml | \
-        sed "s|forward . /etc/resolv.conf|${FWD}|g" | \
-        k3s kubectl apply -f -
-    executable: /bin/bash
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/k3s-coredns-forward
   register: k3s_server_coredns_patch_result
-  retries: 12
-  delay: 5
-  until: k3s_server_coredns_patch_result.rc == 0
-  changed_when: "'configured' in k3s_server_coredns_patch_result.stdout"
+  changed_when: "'patched' == k3s_server_coredns_patch_result.stdout"
 
 # k3s addon reconciliation can reset the configmap (upgrade, manifest change)
 # and the sed above would then no-op silently — assert the desired state.

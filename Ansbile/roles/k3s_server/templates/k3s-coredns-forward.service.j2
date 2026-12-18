@@ -1,0 +1,8 @@
+# Managed by Ansible (roles/k3s_server).
+[Unit]
+Description=Re-point CoreDNS forward at the homelab resolvers
+After=k3s.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/k3s-coredns-forward
