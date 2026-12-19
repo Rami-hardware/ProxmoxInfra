@@ -58,14 +58,14 @@ access_control:
     # pod on monitoring-server shares that range, and other pods can claim it
     # in X-Forwarded-For (ingress-nginx trusts the pod network for
     # cloudflared), so the bypass must never reach an app's API or settings.
-    - domain: '*.homelab.lan'
+    - domain: ['*.homelab.lan', '*.lan.darkestserver.com']
       networks: [probes]
       methods: [GET, HEAD]
       resources:
         - '^/$'
         - '^/ready$'
       policy: bypass
-    - domain: '*.homelab.lan'
+    - domain: ['*.homelab.lan', '*.lan.darkestserver.com']
       subject: 'group:admins'
       policy: two_factor
 session:
@@ -73,6 +73,13 @@ session:
     - domain: homelab.lan
       authelia_url: https://auth.homelab.lan
       default_redirection_url: https://homarr.homelab.lan
+      expiration: 12h
+      inactivity: 2h
+      remember_me: 1M
+    # The publicly trusted LAN names (local_dns_site_domain in Ansible).
+    - domain: lan.darkestserver.com
+      authelia_url: https://auth.lan.darkestserver.com
+      default_redirection_url: https://homarr.lan.darkestserver.com
       expiration: 12h
       inactivity: 2h
       remember_me: 1M
@@ -112,6 +119,7 @@ identity_providers:
         authorization_policy: two_factor
         redirect_uris:
           - https://argocd.homelab.lan/auth/callback
+          - https://argocd.lan.darkestserver.com/auth/callback
         scopes: [openid, profile, email, groups]
         token_endpoint_auth_method: client_secret_basic
       - client_id: homarr
@@ -120,6 +128,7 @@ identity_providers:
         authorization_policy: two_factor
         redirect_uris:
           - https://homarr.homelab.lan/api/auth/callback/oidc
+          - https://homarr.lan.darkestserver.com/api/auth/callback/oidc
         scopes: [openid, profile, email, groups]
         token_endpoint_auth_method: client_secret_basic
       - client_id: tracearr
@@ -131,7 +140,9 @@ identity_providers:
         # Tracearr sends the 1.6 path and forwards it to /callback/oidc.
         redirect_uris:
           - https://tracearr.homelab.lan/api/v1/auth/oauth2/callback/oidc
+          - https://tracearr.lan.darkestserver.com/api/v1/auth/oauth2/callback/oidc
           - https://tracearr.homelab.lan/api/v1/auth/callback/oidc
+          - https://tracearr.lan.darkestserver.com/api/v1/auth/callback/oidc
         scopes: [openid, profile, email]
         token_endpoint_auth_method: client_secret_post
       # Vaultwarden keeps its own session after login, so no offline_access.
@@ -143,5 +154,6 @@ identity_providers:
         pkce_challenge_method: S256
         redirect_uris:
           - https://vault.homelab.lan/identity/connect/oidc-signin
+          - https://vault.lan.darkestserver.com/identity/connect/oidc-signin
         scopes: [openid, profile, email]
         token_endpoint_auth_method: client_secret_basic

@@ -91,6 +91,39 @@ spec:
                 port:
                   number: 80
 ---
+{% macro route_annotations(svc, portal) %}
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+{% if svc.backend_protocol | default(false) %}
+    nginx.ingress.kubernetes.io/backend-protocol: "{{ svc.backend_protocol }}"
+{% endif %}
+{% if svc.auth | default(false) %}
+    # Behind Authelia: every request is checked first; not signed in ->
+    # redirect to the portal and back. The user/groups reach the app as
+    # Remote-* headers.
+    nginx.ingress.kubernetes.io/auth-url: "{{ nginx_config_authelia_url }}"
+    nginx.ingress.kubernetes.io/auth-method: GET
+    nginx.ingress.kubernetes.io/auth-signin: "{{ portal }}?rm=$request_method"
+    nginx.ingress.kubernetes.io/auth-response-headers: "Remote-User,Remote-Groups,Remote-Email,Remote-Name"
+{% endif %}
+{% if svc.admin_only | default(false) %}
+    # No login of its own: only admin machines, the lab hosts and pods
+    # (blackbox probes) — 403 for the rest of the LAN.
+    nginx.ingress.kubernetes.io/whitelist-source-range: "{{ nginx_config_admin_source_ranges | join(',') }}"
+{% endif %}
+{% if svc.disable_buffering | default(false) %}
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+{% endif %}
+{% if svc.streaming | default(false) %}
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-hide-headers: "X-Accel-Buffering"
+{% endif %}
+{% endmacro %}
 # ──────────────────────────────────────────────────────────────────────────────
 # Local LAN services  (HTTPS + TLS · host: <name>.<namespace>.lan)
 # ──────────────────────────────────────────────────────────────────────────────
@@ -137,46 +170,44 @@ metadata:
     # Without an explicit common name cert-manager issues a cert with an empty
     # subject; Chrome then refuses to treat the origin as secure even though
     # the SAN matches, which blocks geolocation and other secure-context APIs.
-    cert-manager.io/common-name: "{{ svc.name }}.homelab.lan"
-    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
-{% if svc.backend_protocol | default(false) %}
-    nginx.ingress.kubernetes.io/backend-protocol: "{{ svc.backend_protocol }}"
-{% endif %}
-{% if svc.auth | default(false) %}
-    # Behind Authelia: every request is checked first; not signed in ->
-    # redirect to the portal and back. The user/groups reach the app as
-    # Remote-* headers.
-    nginx.ingress.kubernetes.io/auth-url: "{{ nginx_config_authelia_url }}"
-    nginx.ingress.kubernetes.io/auth-method: GET
-    nginx.ingress.kubernetes.io/auth-signin: "{{ nginx_config_authelia_portal }}?rm=$request_method"
-    nginx.ingress.kubernetes.io/auth-response-headers: "Remote-User,Remote-Groups,Remote-Email,Remote-Name"
-{% endif %}
-{% if svc.admin_only | default(false) %}
-    # No login of its own: only admin machines, the lab hosts and pods
-    # (blackbox probes) — 403 for the rest of the LAN.
-    nginx.ingress.kubernetes.io/whitelist-source-range: "{{ nginx_config_admin_source_ranges | join(',') }}"
-{% endif %}
-{% if svc.disable_buffering | default(false) %}
-    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
-    nginx.ingress.kubernetes.io/proxy-buffering: "off"
-{% endif %}
-{% if svc.streaming | default(false) %}
-    nginx.ingress.kubernetes.io/proxy-buffering: "off"
-    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "10"
-    nginx.ingress.kubernetes.io/proxy-body-size: "0"
-    nginx.ingress.kubernetes.io/proxy-hide-headers: "X-Accel-Buffering"
-{% endif %}
+    cert-manager.io/common-name: "{{ svc.name }}.{{ local_dns_lan_domain }}"
+{{ route_annotations(svc, nginx_config_authelia_portal) -}}
 spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - {{ svc.name }}.homelab.lan
+        - {{ svc.name }}.{{ local_dns_lan_domain }}
       secretName: {{ svc.name }}-tls
   rules:
-    - host: {{ svc.name }}.homelab.lan
+    - host: {{ svc.name }}.{{ local_dns_lan_domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ backend }}
+                port:
+                  number: {{ svc.port }}
+---
+# Same app on the publicly trusted LAN name (<name>.{{ local_dns_site_domain }}):
+# no secretName, so ingress-nginx serves its default certificate, the Let's
+# Encrypt wildcard that also covers *.{{ local_dns_site_domain }}. The name
+# exists only in LAN DNS; the Cloudflare tunnel never routes it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ svc.name }}-site
+  namespace: {{ ns }}
+  annotations:
+{{ route_annotations(svc, nginx_config_authelia_site_portal) -}}
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - {{ svc.name }}.{{ local_dns_site_domain }}
+  rules:
+    - host: {{ svc.name }}.{{ local_dns_site_domain }}
       http:
         paths:
           - path: /
