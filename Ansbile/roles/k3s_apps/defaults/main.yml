@@ -139,7 +139,7 @@ k3s_apps_homarr_prowlarr_url: http://prowlarr.media.svc.cluster.local:9696
 k3s_apps_homarr_qbittorrent_url: http://qbittorrent.media.svc.cluster.local:8080
 k3s_apps_homarr_adguard_url: "http://{{ hostvars['gateway-server']['ansible_host'] }}:8081"
 # Grafana panels embedded on the board (dashboard uid homelab-infra).
-k3s_apps_homarr_grafana_url: "https://grafana.{{ local_dns_lan_domain }}"
+k3s_apps_homarr_grafana_url: "https://grafana.{{ local_dns_site_domain }}"
 # Movie & TV news and releases (all checked reachable from the Homarr pod).
 k3s_apps_homarr_news_feeds:
   - https://deadline.com/feed/               # industry news, castings, renewals
@@ -174,7 +174,7 @@ k3s_apps_authelia_mail_sender_name: "Rami's Homelab"
 # clients). files/authelia_oidc_secrets.py keeps the authelia-oidc Secret
 # (signing key, HMAC, one random secret + hash per client) and copies each
 # client secret to its app's namespace.
-k3s_apps_authelia_issuer: "https://auth.{{ local_dns_lan_domain }}"
+k3s_apps_authelia_issuer: "https://auth.{{ local_dns_site_domain }}"
 k3s_apps_authelia_oidc_secret: authelia-oidc
 k3s_apps_authelia_oidc_dir: /opt/k3s/authelia
 k3s_apps_authelia_oidc_clients: [argocd, homarr, tracearr, vaultwarden]
@@ -202,9 +202,10 @@ k3s_apps_authelia_oidc_copies:
     id_key: client-id
     secret_key: client-secret
 
-# The internal CA (cert-manager's homelab-ca-issuer) on the k3s server. Apps
-# that call https://auth.homelab.lan from inside the cluster must trust it;
-# k3s_apps puts it in the homelab-ca ConfigMap of these namespaces.
+# The internal CA (cert-manager's homelab-ca-issuer) on the k3s server. The
+# apps now call Authelia on its Let's Encrypt name, so they no longer need it;
+# k3s_apps still publishes it (homelab-ca ConfigMap) for the old
+# *.homelab.lan names.
 k3s_apps_homelab_ca_file: /opt/k3s/local-tls/ca.crt
 k3s_apps_homelab_ca_namespaces: [media, network]
 

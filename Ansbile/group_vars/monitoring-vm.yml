@@ -444,26 +444,26 @@ prometheus_scrape_jobs:
     params:
       module: [http_2xx_local]
     targets:
-      - "https://jellyfin.homelab.lan"
-      - "https://seerr.homelab.lan"
-      - "https://radarr.homelab.lan"
-      - "https://sonarr.homelab.lan"
-      - "https://prowlarr.homelab.lan"
-      - "https://bazarr.homelab.lan"
-      - "https://qbittorrent.homelab.lan"
-      - "https://adguard.homelab.lan"
-      - "https://grafana.homelab.lan"
-      - "https://alertmanager.homelab.lan"
-      - "https://prometheus.homelab.lan"
-      - "https://server.homelab.lan"
+      - "https://jellyfin.lan.darkestserver.com"
+      - "https://seerr.lan.darkestserver.com"
+      - "https://radarr.lan.darkestserver.com"
+      - "https://sonarr.lan.darkestserver.com"
+      - "https://prowlarr.lan.darkestserver.com"
+      - "https://bazarr.lan.darkestserver.com"
+      - "https://qbittorrent.lan.darkestserver.com"
+      - "https://adguard.lan.darkestserver.com"
+      - "https://grafana.lan.darkestserver.com"
+      - "https://alertmanager.lan.darkestserver.com"
+      - "https://prometheus.lan.darkestserver.com"
+      - "https://server.lan.darkestserver.com"
       # Tempo's HTTP API has no root endpoint ("/" is a plain Go 404, which the
       # http_2xx_local module rejects) — probe /ready instead: 200 when ready,
       # 503 during WAL replay, 502 when the pod is unreachable.
-      - "https://tempo.homelab.lan/ready"
-      - "https://argocd.homelab.lan"
-      - "https://tracearr.homelab.lan"
-      - "https://homarr.homelab.lan"
-      - "https://auth.homelab.lan"
+      - "https://tempo.lan.darkestserver.com/ready"
+      - "https://argocd.lan.darkestserver.com"
+      - "https://tracearr.lan.darkestserver.com"
+      - "https://homarr.lan.darkestserver.com"
+      - "https://auth.lan.darkestserver.com"
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

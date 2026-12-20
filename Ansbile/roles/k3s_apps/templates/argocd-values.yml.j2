@@ -6,7 +6,7 @@ configs:
   # break-glass login; the client secret lives in the argocd-oidc Secret
   # (roles/k3s_apps, part authelia), never in these values.
   cm:
-    url: "https://argocd.{{ local_dns_lan_domain }}"
+    url: "https://argocd.{{ local_dns_site_domain }}"
     admin.enabled: true
     oidc.config: |
       name: Authelia
@@ -15,8 +15,8 @@ configs:
       clientSecret: $argocd-oidc:clientSecret
       requestedScopes: [openid, profile, email, groups]
       enablePKCEAuthentication: true
-      rootCA: |
-        {{ k3s_apps_argocd_homelab_ca.content | b64decode | trim | indent(8) }}
+      # No rootCA: it would replace the system trust store, and the issuer's
+      # Let's Encrypt certificate is verified against that.
   # Authelia's admins group gets full rights; anyone else none.
   rbac:
     policy.default: ""
@@ -26,6 +26,6 @@ configs:
 
 server:
   service:
-    # ClusterIP: argocd.homelab.lan (ingress-nginx + Authelia) is the only
+    # ClusterIP: argocd.{{ local_dns_site_domain }} (ingress-nginx + Authelia) is the only
     # way in; no NodePort that skips the login.
     type: ClusterIP

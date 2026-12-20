@@ -95,7 +95,7 @@ spec:
             - name: GF_UNIFIED_ALERTING_ENABLED
               value: "false"
             # Lets the Homarr home board embed panels (iframes); the Authelia
-            # cookie covers both (*.homelab.lan), so panels sign in too.
+            # cookie covers both (*.lan.darkestserver.com), so panels sign in too.
             - name: GF_SECURITY_ALLOW_EMBEDDING
               value: "true"
             # Login is Authelia's: ingress-nginx forward auth passes the
@@ -121,7 +121,7 @@ spec:
             - name: GF_AUTH_DISABLE_LOGIN_FORM
               value: "true"
             - name: GF_AUTH_SIGNOUT_REDIRECT_URL
-              value: "https://auth.homelab.lan/logout"
+              value: "https://auth.lan.darkestserver.com/logout"
             # Landing page: the provisioned overview (roles/grafana).
             - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
               value: "/opt/docker/grafana/provisioning/dashboards/overview.json"
