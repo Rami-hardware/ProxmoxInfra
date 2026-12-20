@@ -1,9 +1,8 @@
 ---
 # Vaultwarden — Bitwarden-compatible password manager, LAN only
-# (https://vault.homelab.lan, no public tunnel). Works with the official
-# Bitwarden apps and browser extensions: set the server URL to
-# https://vault.homelab.lan (the device must trust the homelab CA,
-# http://ca.homelab.lan/ca.crt).
+# (https://vault.lan.darkestserver.com, no public tunnel). Works with the
+# official Bitwarden apps and browser extensions: set the server URL to
+# https://vault.lan.darkestserver.com (Let's Encrypt, nothing to install).
 #
 # Login: Authelia SSO (OIDC client "vaultwarden", two_factor) is the only way
 # in (SSO_ONLY). The vault is still encrypted with the user's master password,
@@ -74,8 +73,9 @@ spec:
           type: RuntimeDefault
       initContainers:
         # Vaultwarden (rustls) reads the system trust store from SSL_CERT_FILE.
-        # Build one bundle = public CAs + homelab CA, so it trusts
-        # https://auth.homelab.lan for OIDC discovery and the token call.
+        # Build one bundle = public CAs + homelab CA. Authelia's name now has a
+        # Let's Encrypt cert (public CAs); the homelab CA covers the old
+        # https://auth.homelab.lan name.
         - name: ca-bundle
           image: vaultwarden/server:latest
           command:
@@ -106,7 +106,7 @@ spec:
             - name: TZ
               value: Asia/Riyadh
             - name: DOMAIN
-              value: https://vault.homelab.lan
+              value: https://vault.lan.darkestserver.com
             # Non-root can't bind :80.
             - name: ROCKET_PORT
               value: "8080"
@@ -131,7 +131,7 @@ spec:
             - name: SSO_SIGNUPS_ALLOWED
               value: "true"
             - name: SSO_AUTHORITY
-              value: https://auth.homelab.lan
+              value: https://auth.lan.darkestserver.com
             - name: SSO_SCOPES
               value: "email profile"
             - name: SSO_PKCE
@@ -208,7 +208,7 @@ spec:
       port: 8080
       targetPort: http
 ---
-# OIDC: Vaultwarden calls https://auth.homelab.lan (discovery, token, JWKS)
+# OIDC: Vaultwarden calls https://auth.lan.darkestserver.com (discovery, token, JWKS)
 # through ingress-nginx — the MetalLB VIP and the two ingress nodes. Nothing
 # else leaves the pod.
 apiVersion: networking.k8s.io/v1

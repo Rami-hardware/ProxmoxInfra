@@ -99,10 +99,13 @@ check_ingress() {
 }
 
 check_dns() {
-  local s ip bad=0
+  local s n ip bad=0
   for s in $DNS_SERVERS; do
-    ip=$(dig +short +time=3 +tries=1 @"$s" grafana.homelab.lan | tail -1)
-    [ "$ip" = "$INGRESS_IP" ] || { echo "DNS $s: grafana.homelab.lan → '${ip:-no answer}'"; bad=1; }
+    # The trusted LAN name (Let's Encrypt) and the old homelab.lan name.
+    for n in grafana.lan.darkestserver.com grafana.homelab.lan; do
+      ip=$(dig +short +time=3 +tries=1 @"$s" "$n" | tail -1)
+      [ "$ip" = "$INGRESS_IP" ] || { echo "DNS $s: $n → '${ip:-no answer}'"; bad=1; }
+    done
     [ -n "$(dig +short +time=3 +tries=1 @"$s" github.com)" ] || { echo "DNS $s: github.com does not resolve"; bad=1; }
   done
   return $bad

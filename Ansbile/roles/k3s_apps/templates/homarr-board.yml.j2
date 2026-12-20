@@ -31,7 +31,7 @@
 # wrapping onto a second row in list order.
 # Spare cells in the boxes are for the live tiles (downloads queue, Jellyfin
 # now playing...) once Homarr has integrations and mesh access.
-{% set lan = local_dns_lan_domain %}
+{% set lan = local_dns_site_domain %}
 {% set pve = k3s_apps_homarr_pve_token | length > 0 %}
 {% set sonarr = k3s_apps_homarr_sonarr_api_key | length > 0 %}
 {% set radarr = k3s_apps_homarr_radarr_api_key | length > 0 %}

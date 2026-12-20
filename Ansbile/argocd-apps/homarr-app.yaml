@@ -46,18 +46,18 @@ spec:
           TZ: "Asia/Riyadh"
           # Homarr builds absolute auth callback URLs from this, so it must match the
           # hostname the local ingress serves.
-          BASE_URL: "https://homarr.homelab.lan"
+          BASE_URL: "https://homarr.lan.darkestserver.com"
           # Login is Authelia only (OIDC, auto-redirect). The existing account is
           # linked by its email; group membership stays managed in Homarr, so the
           # owner keeps its rights. The board script uses an API key, not a login.
           AUTH_PROVIDERS: "oidc"
-          AUTH_OIDC_ISSUER: "https://auth.homelab.lan"
+          AUTH_OIDC_ISSUER: "https://auth.lan.darkestserver.com"
           AUTH_OIDC_CLIENT_NAME: "Authelia"
           AUTH_OIDC_AUTO_LOGIN: "true"
           AUTH_OIDC_FORCE_USERINFO: "true"
           AUTH_OIDC_ENABLE_DANGEROUS_CREDENTIALS_LINKING: "true"
           AUTH_OIDC_GROUPS_LOCAL_MANAGEMENT: "true"
-          AUTH_LOGOUT_REDIRECT_URL: "https://auth.homelab.lan/logout"
+          AUTH_LOGOUT_REDIRECT_URL: "https://auth.lan.darkestserver.com/logout"
           # The internal CA for the calls to Authelia (installed on the volume by
           # roles/k3s_apps; Node reads it at start, so that task restarts Homarr).
           NODE_EXTRA_CA_CERTS: "/appdata/trusted-certificates/homelab-ca.crt"
@@ -81,7 +81,7 @@ spec:
             accessMode: ReadWriteOnce
             storageClassName: local-path
 
-        # ClusterIP: homarr.homelab.lan (ingress-nginx + Authelia) is the only way in.
+        # ClusterIP: homarr.lan.darkestserver.com (ingress-nginx + Authelia) is the only way in.
         service:
           enabled: true
           type: ClusterIP

@@ -1,16 +1,9 @@
 ---
 # ── ArgoCD via Helm ────────────────────────────────────────────────────────────
 # argocd-server is ClusterIP; ingress-nginx (nginx_services_local in
-# group_vars/gateway-vm.yml) serves argocd.homelab.lan behind Authelia. Uses a values file rather than --set
+# group_vars/gateway-vm.yml) serves argocd.lan.darkestserver.com behind Authelia. Uses a values file rather than --set
 # strings because the RBAC policy.csv value contains commas, which Helm's
 # --set/--set-string parser treats as field separators.
-# The OIDC config (Authelia) embeds the internal CA: Argo CD calls
-# https://auth.homelab.lan from its pod and must trust that certificate.
-- name: Read the internal CA for Argo CD's OIDC config
-  ansible.builtin.slurp:
-    src: "{{ k3s_apps_homelab_ca_file }}"
-  register: k3s_apps_argocd_homelab_ca
-
 - name: Template ArgoCD Helm values
   ansible.builtin.template:
     src: argocd-values.yml.j2

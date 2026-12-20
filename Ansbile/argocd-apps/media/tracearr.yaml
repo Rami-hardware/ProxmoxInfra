@@ -97,7 +97,7 @@ spec:
             # is linked by email on the first Authelia login; then turn off
             # the local/Plex logins in Tracearr's settings.
             - name: OIDC_ISSUER_URL
-              value: "https://auth.homelab.lan"
+              value: "https://auth.lan.darkestserver.com"
             - name: OIDC_PROVIDER_NAME
               value: "Authelia"
             - name: OIDC_CLIENT_ID
@@ -116,7 +116,7 @@ spec:
             # X-Forwarded-*, so the OIDC redirect_uri is the https one.
             - name: TRUST_PROXY
               value: "true"
-            # The internal CA, for the calls to https://auth.homelab.lan.
+            # The internal CA, for the old https://auth.homelab.lan name.
             - name: NODE_EXTRA_CA_CERTS
               value: "/etc/homelab-ca/ca.crt"
           envFrom:
