@@ -171,7 +171,17 @@ metadata:
     # subject; Chrome then refuses to treat the origin as secure even though
     # the SAN matches, which blocks geolocation and other secure-context APIs.
     cert-manager.io/common-name: "{{ svc.name }}.{{ local_dns_lan_domain }}"
+{% if svc.keep_legacy_host | default(false) %}
+    # Old name still served as-is: device apps (TV, phone, Bitwarden) may
+    # have it saved and don't all follow redirects.
 {{ route_annotations(svc, nginx_config_authelia_portal) -}}
+{% else %}
+    # Old name: send every request (path and query kept) to the trusted name.
+    # A snippet because the permanent-redirect annotation rejects
+    # $request_uri. `return` runs before forward auth, so no login here.
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      return 308 https://{{ svc.name }}.{{ local_dns_site_domain }}$request_uri;
+{% endif %}
 spec:
   ingressClassName: nginx
   tls:

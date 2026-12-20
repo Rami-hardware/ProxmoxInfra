@@ -59,13 +59,18 @@ nginx_services:
 
 # Admin UIs (AdGuard etc.) never go in nginx_services: it is published to the
 # internet through the Cloudflare Tunnel. They live in nginx_services_local.
-# `auth: true` puts a route behind Authelia (SSO + TOTP, auth.homelab.lan).
+# `auth: true` puts a route behind Authelia (SSO + TOTP, auth.lan.darkestserver.com).
 # Every LAN admin app has it; Jellyfin and Seerr don't (their TV/phone apps
 # can't do a web login), nor does the portal itself.
+#
+# Each route answers on <name>.lan.darkestserver.com (Let's Encrypt, trusted
+# everywhere). The old <name>.homelab.lan redirects there, unless
+# `keep_legacy_host: true` keeps serving it for device apps that have it saved.
 nginx_services_local:
   - name: jellyfin
     namespace: media
     port: 8096
+    keep_legacy_host: true
     disable_buffering: true
     streaming: true
     cache_paths:
@@ -76,6 +81,7 @@ nginx_services_local:
   - name: seerr
     port: 5055
     namespace: media
+    keep_legacy_host: true
 
   - name: radarr
     port: 7878
@@ -122,6 +128,7 @@ nginx_services_local:
     service: vaultwarden
     port: 8080
     namespace: network
+    keep_legacy_host: true
 
   - name: adguard
     ip: 192.168.10.200
