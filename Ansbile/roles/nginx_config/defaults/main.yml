@@ -15,6 +15,9 @@ nginx_config_admin_source_ranges: "{{ nginx_config_admin_clients + ['10.42.0.0/1
 # the portal, then back. Authelia: argocd-apps/network/authelia.yaml.
 nginx_config_authelia_url: "http://authelia.network.svc.cluster.local:9091/api/authz/auth-request"
 nginx_config_authelia_portal: "https://auth.homelab.lan"
+# Portal for the routes on the trusted names (<name>.{{ local_dns_site_domain }}):
+# the session cookie is per domain, so each domain signs in on its own portal.
+nginx_config_authelia_site_portal: "https://auth.{{ local_dns_site_domain }}"
 
 # Image of the ca-cert pod (serves the local CA at http://ca.homelab.lan).
 # renovate: datasource=docker depName=nginx

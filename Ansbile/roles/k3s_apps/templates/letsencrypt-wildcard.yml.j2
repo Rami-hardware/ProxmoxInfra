@@ -30,3 +30,6 @@ spec:
   dnsNames:
     - "{{ k3s_apps_public_domain }}"
     - "*.{{ k3s_apps_public_domain }}"
+    # The trusted LAN names (local_dns_site_domain): a wildcard only covers
+    # one label, so *.lan.<domain> needs its own SAN.
+    - "*.{{ local_dns_site_domain }}"

@@ -20,6 +20,10 @@ server:
 {% for name in local_dns_public_names %}
   local-data: "{{ name }}.{{ local_dns_public_domain }}. 300 IN A {{ local_dns_ingress_ip }}"
 {% endfor %}
+  # Trusted LAN names (local_dns_site_domain): LAN-only, no public record.
+{% for name in local_dns_lan_names %}
+  local-data: "{{ name }}.{{ local_dns_site_domain }}. 300 IN A {{ local_dns_ingress_ip }}"
+{% endfor %}
 
 remote-control:
   control-enable: no

@@ -10,6 +10,14 @@
 local_dns_ingress_ip: 192.168.10.210
 
 local_dns_lan_domain: homelab.lan
+
+# Publicly trusted LAN names: every name above also exists as
+# <name>.lan.darkestserver.com, covered by the Let's Encrypt wildcard (DNS-01,
+# no CA to install on devices). Only LAN DNS answers these names: public DNS
+# has no record and the Cloudflare tunnel routes only local_dns_public_names.
+# AdGuard's *.darkestserver.com rewrite already covers them; Unbound lists
+# them explicitly.
+local_dns_site_domain: "lan.{{ local_dns_public_domain }}"
 local_dns_lan_names:
   - adguard
   - alertmanager
