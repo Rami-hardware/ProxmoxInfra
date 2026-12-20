@@ -58,34 +58,38 @@ backups (it shares media's GPU), never started while media runs.
 
 ## Services
 
-All `*.homelab.lan` names resolve through AdGuard/Unbound to ingress-nginx
-(MetalLB `192.168.10.210`) with TLS from the internal CA
-(`http://ca.homelab.lan/ca.crt` — trust it once per device). Public names
-under `darkestserver.com` come in through a Cloudflare Tunnel.
+LAN apps live at `<app>.lan.darkestserver.com`: AdGuard/Unbound resolve them
+to ingress-nginx (MetalLB `192.168.10.210`), which serves the Let's Encrypt
+wildcard (DNS-01 via Cloudflare) — trusted on every device, nothing to
+install. These names exist only in LAN DNS; public DNS has no record and the
+Cloudflare Tunnel routes only Jellyfin and Seerr (`<app>.darkestserver.com`).
+The old `<app>.homelab.lan` names (internal CA, `http://ca.homelab.lan/ca.crt`)
+redirect to the new ones; Jellyfin, Seerr and Vaultwarden still serve them for
+device apps that have them saved.
 
 ### Media — `media` namespace (media-server)
 
 | App | URL | Notes |
 | :--- | :--- | :--- |
-| Jellyfin | <https://jellyfin.homelab.lan> · public | Intel Arc VAAPI transcoding via the GPU device plugin (not privileged) |
-| Seerr | <https://seerr.homelab.lan> · public | Media requests |
-| Sonarr / Radarr | <https://sonarr.homelab.lan> / <https://radarr.homelab.lan> | TV / movie automation |
-| Prowlarr | <https://prowlarr.homelab.lan> | Indexers |
-| Bazarr | <https://bazarr.homelab.lan> | Subtitles (GPU ffmpeg for sync) |
-| qBittorrent | <https://qbittorrent.homelab.lan> | BitTorrent port 6881 open to the internet |
-| Tracearr | <https://tracearr.homelab.lan> | Playback tracking (TimescaleDB pg18 + Redis 8); login via Authelia OIDC |
-| Authelia | <https://auth.homelab.lan> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`); also the OIDC provider for Argo CD, Homarr, Tracearr, Vaultwarden (clients in `argocd-apps/network/authelia/configuration.yml`) |
-| Homarr | <https://homarr.homelab.lan> | Dashboard (ArgoCD app `homarr-app.yaml`: upstream Helm chart, values inline); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted; login only via Authelia OIDC; live widgets: Sonarr/Radarr calendar, qBittorrent downloads, Seerr requests, Prowlarr indexers, AdGuard DNS stats (keys from the CI secrets `SONARR_API_KEY`, `RADARR_API_KEY`, `OVERSEERR_API_KEY`, `PROWLARR_API_KEY`) |
-| Vaultwarden | <https://vault.homelab.lan> | Password manager (Bitwarden apps/extensions, LAN only; ArgoCD app in `network`). Login only via Authelia OIDC (SSO_ONLY); the master password still encrypts the vault. No forward auth on the Ingress (the apps call its API directly); `/admin` off |
+| Jellyfin | <https://jellyfin.lan.darkestserver.com> · public | Intel Arc VAAPI transcoding via the GPU device plugin (not privileged) |
+| Seerr | <https://seerr.lan.darkestserver.com> · public | Media requests |
+| Sonarr / Radarr | <https://sonarr.lan.darkestserver.com> / <https://radarr.lan.darkestserver.com> | TV / movie automation |
+| Prowlarr | <https://prowlarr.lan.darkestserver.com> | Indexers |
+| Bazarr | <https://bazarr.lan.darkestserver.com> | Subtitles (GPU ffmpeg for sync) |
+| qBittorrent | <https://qbittorrent.lan.darkestserver.com> | BitTorrent port 6881 open to the internet |
+| Tracearr | <https://tracearr.lan.darkestserver.com> | Playback tracking (TimescaleDB pg18 + Redis 8); login via Authelia OIDC |
+| Authelia | <https://auth.lan.darkestserver.com> | Login portal: SSO + TOTP for the LAN admin apps (ArgoCD app in `network`; secrets from `k3s_apps`, password hash = CI secret `AUTHELIA_ADMIN_PASSWORD_HASH`); also the OIDC provider for Argo CD, Homarr, Tracearr, Vaultwarden (clients in `argocd-apps/network/authelia/configuration.yml`) |
+| Homarr | <https://homarr.lan.darkestserver.com> | Dashboard (ArgoCD app `homarr-app.yaml`: upstream Helm chart, values inline); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted; login only via Authelia OIDC; live widgets: Sonarr/Radarr calendar, qBittorrent downloads, Seerr requests, Prowlarr indexers, AdGuard DNS stats (keys from the CI secrets `SONARR_API_KEY`, `RADARR_API_KEY`, `OVERSEERR_API_KEY`, `PROWLARR_API_KEY`) |
+| Vaultwarden | <https://vault.lan.darkestserver.com> | Password manager (Bitwarden apps/extensions, LAN only; ArgoCD app in `network`). Login only via Authelia OIDC (SSO_ONLY); the master password still encrypts the vault. No forward auth on the Ingress (the apps call its API directly); `/admin` off |
 | FlareSolverr, Scraparr | — | Cloudflare challenge solver; *arr metrics exporter |
 
 ### Monitoring — `monitoring` namespace (monitoring-server)
 
 | App | URL | Notes |
 | :--- | :--- | :--- |
-| Grafana | <https://grafana.homelab.lan> | Dashboards (Authelia login via auth proxy, no own login form); no alert rules live here |
-| Prometheus | <https://prometheus.homelab.lan> | 15d / 12 GB retention, LAN only |
-| Alertmanager | <https://alertmanager.homelab.lan> | Routes to alert-forwarder → Discord; heartbeat to healthchecks.io; LAN only |
+| Grafana | <https://grafana.lan.darkestserver.com> | Dashboards (Authelia login via auth proxy, no own login form); no alert rules live here |
+| Prometheus | <https://prometheus.lan.darkestserver.com> | 15d / 12 GB retention, LAN only |
+| Alertmanager | <https://alertmanager.lan.darkestserver.com> | Routes to alert-forwarder → Discord; heartbeat to healthchecks.io; LAN only |
 | Loki | `:3100` | Logs, 30d retention; ruler remote-writes `log:*` metrics to Prometheus |
 | alert-forwarder | `:30302` | Own Node.js app (`Ansbile/apps/alert-forwarder`), Alertmanager → Discord |
 | Exporters | — | blackbox (local, public, DNS), speedtest, qBittorrent, Intel GPU |
@@ -94,11 +98,11 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
 
 | Service | Where | Notes |
 | :--- | :--- | :--- |
-| AdGuard Home | gateway, systemd | Primary DNS (:53), UI <https://adguard.homelab.lan> (Authelia only; :8081 open to the ingress nodes only) |
+| AdGuard Home | gateway, systemd | Primary DNS (:53), UI <https://adguard.lan.darkestserver.com> (Authelia only; :8081 open to the ingress nodes only) |
 | Unbound | monitoring, systemd | Secondary DNS, full recursion + the same local names |
-| ArgoCD | <https://argocd.homelab.lan> | GitOps; login "Log in via Authelia" (group `admins` = admin); break-glass `admin`, password in `argocd-initial-admin-secret` |
-| Tempo | <https://tempo.homelab.lan> | Traces from Istio and ingress-nginx, 7d; LAN only |
-| Proxmox UI | <https://server.homelab.lan> | Proxied to `192.168.10.250:8006` |
+| ArgoCD | <https://argocd.lan.darkestserver.com> | GitOps; login "Log in via Authelia" (group `admins` = admin); break-glass `admin`, password in `argocd-initial-admin-secret` |
+| Tempo | <https://tempo.lan.darkestserver.com> | Traces from Istio and ingress-nginx, 7d; LAN only |
+| Proxmox UI | <https://server.lan.darkestserver.com> | Proxied to `192.168.10.250:8006` |
 | ingress-nginx | git-k3s + monitoring | hostNetwork, one replica per node, MetalLB VIP `.210` |
 | Istio ambient | `media`, `monitoring`, `network` | ztunnel mTLS, waypoint + AuthorizationPolicies in `media` |
 | cert-manager | — | Internal CA issuer + Let's Encrypt wildcard (Cloudflare DNS-01) |
@@ -112,7 +116,7 @@ under `darkestserver.com` come in through a Cloudflare Tunnel.
   alert-forwarder, and the Prometheus/Alertmanager/Tempo ingresses) accept the
   home LAN `192.168.10.0/24` only — never the tunnel or a VPN range. `media`
   egress cannot reach the LAN.
-- **Login**: the LAN admin UIs (`*.homelab.lan`, except Jellyfin and Seerr)
+- **Login**: the LAN admin UIs (`*.lan.darkestserver.com`, except Jellyfin and Seerr)
   sit behind Authelia (password + TOTP/WebAuthn). Their Services are ClusterIP,
   so no `IP:port` skips the login; Prometheus `:9090` and Alertmanager `:9093`
   keep NodePorts for scripts and CI. The apps' own logins are off: the *arr
