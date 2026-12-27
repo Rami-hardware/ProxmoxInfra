@@ -136,15 +136,21 @@ def upsert_apps(apps):
     return ids
 
 
-def upsert_integrations(integrations):
+def upsert_integrations(integrations, app_ids):
     """Returns name -> id. An integration that can't be created (e.g. Homarr
     can't reach the service yet) is skipped with a warning, and so are the
     items that use it: the rest of the board still applies, and the next run
-    retries."""
+    retries.
+
+    Each integration is linked to the app of the same name (or "app" in the
+    definition). Widgets link to the integration's external URL, which is the
+    app's href when none is set; unlinked, they would send the browser to the
+    in-cluster url (seerr.media.svc.cluster.local)."""
     existing = {i["name"]: i for i in trpc_query("integration.all", {})}
     ids = {}
     for spec in integrations:
         cur = existing.get(spec["name"])
+        want_app = app_ids.get(spec.get("app", spec["name"]))
         if cur is None:
             secrets = []
             for sec in spec.get("secrets", []):
@@ -152,10 +158,12 @@ def upsert_integrations(integrations):
                 if not value:
                     sys.exit(f"integration {spec['name']}: secret {sec['kind']} is empty")
                 secrets.append({"kind": sec["kind"], "value": value})
+            create = {"name": spec["name"], "kind": spec["kind"], "url": spec["url"],
+                      "secrets": secrets, "attemptSearchEngineCreation": False}
+            if want_app:
+                create["app"] = {"id": want_app}
             try:
-                res = trpc_mutate("integration.create", {
-                    "name": spec["name"], "kind": spec["kind"], "url": spec["url"],
-                    "secrets": secrets, "attemptSearchEngineCreation": False}, fatal=False)
+                res = trpc_mutate("integration.create", create, fatal=False)
             except ApiError as err:
                 actions.append(f"warning: integration {spec['name']} not created: {str(err)[:300]}")
                 continue
@@ -166,11 +174,17 @@ def upsert_integrations(integrations):
                 continue
             cur = {i["name"]: i for i in trpc_query("integration.all", {})}[spec["name"]]
             actions.append(f"integration created: {spec['name']}")
-        elif cur.get("url") != spec["url"]:
-            trpc_mutate("integration.update", {
-                "id": cur["id"], "name": spec["name"], "url": spec["url"], "appId": cur.get("appId"),
-                "secrets": [{"kind": sec["kind"], "value": None} for sec in spec.get("secrets", [])]})
-            actions.append(f"integration updated: {spec['name']}")
+        else:
+            # integration.all has no app link; byId does. update needs appId
+            # (null unlinks); value None keeps a stored secret.
+            detail = trpc_query("integration.byId", {"id": cur["id"]})
+            cur_app = (detail.get("app") or {}).get("id")
+            if cur.get("url") != spec["url"] or cur_app != want_app:
+                trpc_mutate("integration.update", {
+                    "id": cur["id"], "name": spec["name"], "url": spec["url"], "appId": want_app,
+                    "externalUrl": detail.get("externalUrl"),
+                    "secrets": [{"kind": sec["kind"], "value": None} for sec in spec.get("secrets", [])]})
+                actions.append(f"integration updated: {spec['name']}")
         ids[spec["name"]] = cur["id"]
     return ids
 
@@ -326,7 +340,7 @@ def main():
     spec = json.load(open(sys.argv[1]))
     wait_ready()
     app_ids = upsert_apps(spec["apps"])
-    integration_ids = upsert_integrations(spec.get("integrations", []))
+    integration_ids = upsert_integrations(spec.get("integrations", []), app_ids)
     board = ensure_board(spec["board"])
     name = spec["board"]["name"]
     layout_ids = {lay["name"]: lay["id"] for lay in board["layouts"]}
