@@ -220,7 +220,11 @@ items:
     options:
       customTitleToggle: true
       customTitle: "{{ k3s_apps_homarr_weather_location.name }}"
-      is24HourFormat: false   # 12-hour clock (AM/PM)
+      # 12-hour clock. Since v2.16 customTimeFormat (default "HH:mm") decides
+      # the format and whether seconds show; is24HourFormat is kept for
+      # older versions only.
+      customTimeFormat: "h:mm A"
+      is24HourFormat: false
       showSeconds: false
       showDate: true
       dateFormat: "dddd, D MMMM"
