@@ -109,6 +109,12 @@ identity_providers:
         algorithm: RS256
         use: sig
         key: {{ secret "/secrets/oidc/jwks_key" | mindent 10 "|" | msquote }}
+    # Since 4.39 the ID token carries only the bare minimum claims; the
+    # rest go to userinfo. ArgoCD reads groups (RBAC: admins -> role:admin)
+    # and its username from the ID token, so put them there.
+    claims_policies:
+      argocd:
+        id_token: [groups, email, email_verified, name, preferred_username]
     # Login for the apps that keep their own accounts. Each client secret is
     # random (authelia-oidc Secret) and copied into the app's namespace by
     # roles/k3s_apps; Authelia holds only its pbkdf2-sha512 hash.
@@ -116,6 +122,7 @@ identity_providers:
       - client_id: argocd
         client_name: Argo CD
         client_secret: '{{ secret "/secrets/oidc/client_argocd_hash" }}'
+        claims_policy: argocd
         authorization_policy: two_factor
         redirect_uris:
           - https://argocd.homelab.lan/auth/callback
