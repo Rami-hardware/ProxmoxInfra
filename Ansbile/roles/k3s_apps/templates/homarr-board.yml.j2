@@ -10,17 +10,17 @@
 # with no Mobile position (the Grafana graphs) is hidden on phones. One
 # top-level section ("main"); app groups are titled boxes inside it.
 #
-# Layout arranged by hand in the Homarr UI (2026-12-17) and copied here.
+# Layout arranged by hand in the Homarr UI (2026-12-17, re-copied 2026-12-27).
 # Base (desktop)                                       Mobile (phone)
 #   x: 0   3        7        11  13     16              x: 0       4
 #      +---+--------+--------+---+------+                 +---------+
 #   y0 |clk|        | Infra  |Mon| news |              y0 | clock   |
 #   y2 |wea|Calendar+--------+---+      |              y2 | weather |
-#      |   |        | Media  |DNS|      |              y4 | Media   |
-#   y4 +---+--------+--------+---+--+---+              y7 | Infra   |
-#      | Servers & CI: Proxmox,     |Idx|Seerr|        y10 | Monit   |
-#      | Grafana memory + CPU       |   |reqs |        y12 | Calendar|
-#   y7 +----------------------------+---+-----+        y16 | Proxmox |
+#      |   |        | Media  |Idx|      |              y4 | Media   |
+#   y4 +---+--------+--------+---+------+              y7 | Infra   |
+#      | Servers & CI: Proxmox,  |DNS|Seerr |           y10 | Monit   |
+#      | Grafana memory + CPU    |   |reqs  |           y12 | Calendar|
+#   y7 +-------------------------+---+------+           y16 | Proxmox |
 #                                                     y20 | news    |
 #                                                     y28 | Seerr   |
 #                                                     y32 | Prowlarr|
@@ -207,7 +207,7 @@ sections:
     title: "Servers & CI"
     parent: main
     at:
-      Base: {x: 0, y: 4, w: 12, h: 3}
+      Base: {x: 0, y: 4, w: 11, h: 3}
       Mobile: {x: 0, y: 16, w: 4, h: 4}
 
 items:
@@ -285,7 +285,7 @@ items:
     integrations: [Seerr]
     section: main
     at:
-      Base: {x: 14, y: 4, w: 2, h: 3}
+      Base: {x: 13, y: 4, w: 3, h: 3}
       Mobile: {x: 0, y: 28, w: 4, h: 4}
     options:
       linksTargetNewTab: true
@@ -299,7 +299,7 @@ items:
     integrations: [Prowlarr]
     section: main
     at:
-      Base: {x: 12, y: 4, w: 2, h: 3}
+      Base: {x: 11, y: 2, w: 2, h: 2}
       Mobile: {x: 0, y: 32, w: 4, h: 3}
     options:
       openIndexerSiteInNewTab: true
@@ -310,7 +310,7 @@ items:
     integrations: [AdGuard Home]
     section: main
     at:
-      Base: {x: 11, y: 2, w: 2, h: 2}
+      Base: {x: 11, y: 4, w: 2, h: 3}
       Mobile: {x: 0, y: 35, w: 4, h: 3}
     options:
       usePiHoleColors: true
@@ -343,7 +343,7 @@ items:
     kind: iframe
     section: servers
     at:
-      Base: {x: {{ 8 if pve else 6 }}, y: 0, w: {{ 4 if pve else 6 }}, h: 3}
+      Base: {x: {{ 8 if pve else 6 }}, y: 0, w: {{ 3 if pve else 5 }}, h: 3}
     options:
       embedUrl: "{{ grafana_panel }}2"
       allowScrolling: false
