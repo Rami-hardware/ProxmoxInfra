@@ -19,9 +19,10 @@ Homelab infra: Proxmox VMs provisioned with Terraform, configured with Ansible, 
 | `Ansbile/*.yml` | One playbook per host; `inventory.ini`, `group_vars/<group>.yml`, `group_vars/all/vault.yml` (encrypted) |
 | `Ansbile/roles/` | 19 roles; `k3s_apps` = all cluster infra Helm releases, one `tasks/<part>.yml` per component |
 | `Ansbile/apps/alert-forwarder/` | Own app (image built by `build-image.yml`, Helm chart deployed by `k3s_apps`) |
-| `Ansbile/argocd-apps/` | GitOps manifests per namespace (`media`, `monitoring`, `network`) + `*-app.yaml` Application CRs |
+| `Ansbile/argocd-apps/` | GitOps manifests per namespace (`media`, `monitoring`, `network`) + `*-app.yaml` Application CRs; `components/mesh-network-policy` is a kustomize component every namespace pulls in |
 | `.github/` | Workflows (entry `main.yml`), composite actions, helper scripts, pinned `ssh_known_hosts` |
-| `tools/alertops-mcp/` | Python MCP server for alert investigation/remediation (used by `.claude/agents/alert-fixer.md`) |
+| `tools/alertops-mcp/` | Python MCP server for alert investigation/remediation (used by `.claude/agents/alert-fixer.md`); registered in `.mcp.json`, runs from its `.venv` |
+| `scripts/` | `alert-fixer.sh` (cron wrapper, source of truth — install to `~/bin/`), `failover-drill.sh` (ingress game day; results go in `docs/runbooks/ingress.md`) |
 | `docs/` | `rebuild.md` (DR), `runbooks/` (one per alert area), incident template |
 | `.opencode/skills/` | Area skills (symlinked into `.claude/skills/`) |
 
