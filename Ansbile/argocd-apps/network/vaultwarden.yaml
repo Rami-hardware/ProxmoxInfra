@@ -130,6 +130,10 @@ spec:
               value: "true"
             - name: SSO_SIGNUPS_ALLOWED
               value: "true"
+            # Vaultwarden links each account to "<issuer>/<sub>" (sso_users
+            # table). Changing this URL makes every login fail with "Existing
+            # SSO user with same email": rewrite the issuer prefix of
+            # sso_users.identifier in /data/db.sqlite3 (back it up first).
             - name: SSO_AUTHORITY
               value: https://auth.lan.darkestserver.com
             - name: SSO_SCOPES
