@@ -11,4 +11,4 @@ kustomize:
   - linuxserver/sonarr@sha256:d6bac2bcea29983e4588289bfcea8264639a7f2fce5d2a71af2c4283c15e9293
   - ghcr.io/connorgallopo/tracearr@sha256:6af09827a7b955f0da1592e610f2a906a248fbec7dbef3414d3c39f8bb0e1df9
   - redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
-  - timescale/timescaledb-ha@sha256:cc6bd9c12357c7434219f0be607d7731fe19a68e529d1d97ac58077505ab1067
+  - timescale/timescaledb-ha@sha256:54edf909dfed6ce57372abf69ed299ffeb35053850ca21ef58ec99b232acd4c3
