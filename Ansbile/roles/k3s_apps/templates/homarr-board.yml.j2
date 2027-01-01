@@ -80,45 +80,75 @@ board:
 settings:
   pageTitle: "Rami's Homelab"   # header text
   metaTitle: "Rami's Homelab"   # browser tab
-  primaryColor: "#ff6b3d"
-  secondaryColor: "#e64980"
-  # Card background opacity (%); low = see-through glass over the gradient.
-  opacity: 35
+  # Mercedes-AMG Petronas F1 livery: Petronas teal, silver, carbon black.
+  primaryColor: "#00d2be"
+  secondaryColor: "#a7b1b7"
+  # Card background opacity (%); low = see-through glass over the carbon.
+  opacity: 40
   itemRadius: md
   # Pings from the Homarr pod can't reach the apps yet (mesh policy), so
   # status dots would all be red. Turn on with the live-tiles work.
   disableStatus: true
-  # Sunset gradient behind the board, frosted cards, warm title. Items are
-  # Mantine cards with class grid-stack-item-content (+ "<kind>-wrapper").
+  # Carbon-fibre weave with a teal glow behind the board, a chequered strip
+  # under the header, silver-to-teal italic title, dark glass cards with a
+  # teal top stripe. Items are Mantine cards with class
+  # grid-stack-item-content (+ "<kind>-wrapper"). The @import must stay first.
   customCss: |
+    @import url('https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;1,700;1,900&display=swap');
+    :root {
+      --mantine-font-family: 'Titillium Web', system-ui, sans-serif !important;
+      --mantine-font-family-headings: 'Titillium Web', system-ui, sans-serif !important;
+    }
     html, body {
+      font-family: 'Titillium Web', system-ui, sans-serif;
       background:
-        radial-gradient(ellipse 70% 55% at 45% 55%, rgba(255, 120, 70, 0.55), transparent 70%),
-        radial-gradient(ellipse 60% 50% at 85% 10%, rgba(230, 73, 128, 0.45), transparent 70%),
-        linear-gradient(170deg, #4a1538 0%, #8c2a52 38%, #6a2a6f 72%, #2c1650 100%) fixed !important;
+        radial-gradient(ellipse 60% 45% at 12% 0%, rgba(0, 210, 190, 0.22), transparent 70%),
+        radial-gradient(ellipse 55% 45% at 100% 100%, rgba(0, 161, 156, 0.18), transparent 70%),
+        radial-gradient(ellipse 40% 30% at 60% 45%, rgba(167, 177, 183, 0.06), transparent 70%),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.028) 0 2px, transparent 2px 6px),
+        repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 6px),
+        linear-gradient(160deg, #0b0d0f 0%, #16191c 45%, #090b0c 100%) fixed !important;
       min-height: 100%;
     }
     .mantine-AppShell-root, .mantine-AppShell-main { background: transparent !important; }
     .mantine-AppShell-header {
-      background: rgba(30, 10, 35, 0.35) !important;
+      background: rgba(8, 10, 12, 0.6) !important;
       backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+      border-bottom: 2px solid #00d2be !important;
+    }
+    .mantine-AppShell-header::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: -8px;
+      height: 6px;
+      background: repeating-conic-gradient(#e8ecee 0 25%, #111 0 50%) 0 0 / 6px 6px;
+      opacity: 0.55;
+      pointer-events: none;
     }
     .mantine-AppShell-header .mantine-Title-root {
-      background: linear-gradient(90deg, #ff6b3d, #e64980);
+      font-style: italic;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: linear-gradient(90deg, #e8ecee 0%, #a7b1b7 45%, #00d2be 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent !important;
     }
-    /* Homarr RSS bug: for some WordPress feeds (Deadline, Variety) the
-       parser glues the post's comment-feed link into the image URL, so the
-       browser shows broken alt text. Real image URLs never contain /feed/. */
+    /* Homarr RSS bug: for some WordPress feeds the parser glues the post's
+       comment-feed link into the image URL, so the browser shows broken alt
+       text. Real image URLs never contain /feed/. */
     .rssFeed-wrapper img[src*="/feed/"],
     .rssFeed-wrapper img[src*="%2Ffeed%2F"] { display: none; }
     .grid-stack-item-content {
-      backdrop-filter: blur(16px) saturate(140%);
-      border: 1px solid rgba(255, 255, 255, 0.10) !important;
-      box-shadow: 0 8px 24px rgba(20, 0, 30, 0.25);
+      backdrop-filter: blur(16px) saturate(120%);
+      border: 1px solid rgba(167, 177, 183, 0.18) !important;
+      box-shadow: inset 0 2px 0 #00d2be, 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .grid-stack-item-content:hover {
+      border-color: rgba(0, 210, 190, 0.45) !important;
+      box-shadow: inset 0 2px 0 #00d2be, 0 0 18px rgba(0, 210, 190, 0.25), 0 8px 24px rgba(0, 0, 0, 0.45);
     }
 
 # Data sources for widgets. Secrets come from the environment (see
