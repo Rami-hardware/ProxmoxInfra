@@ -140,13 +140,15 @@ k3s_apps_homarr_qbittorrent_url: http://qbittorrent.media.svc.cluster.local:8080
 k3s_apps_homarr_adguard_url: "http://{{ hostvars['gateway-server']['ansible_host'] }}:8081"
 # Grafana panels embedded on the board (dashboard uid homelab-infra).
 k3s_apps_homarr_grafana_url: "https://grafana.{{ local_dns_site_domain }}"
-# Movie & TV news and releases (all checked reachable from the Homarr pod).
+# F1 and GT3 / sports-car racing news (all checked reachable from the Homarr pod).
 k3s_apps_homarr_news_feeds:
-  - https://deadline.com/feed/               # industry news, castings, renewals
-  - https://variety.com/feed/                # film & TV news, box office
-  - https://tvline.com/feed/                 # TV premieres, renewals, cancellations
-  - https://collider.com/feed/               # trailers, release dates
-  - https://www.whats-on-netflix.com/feed/   # what's coming to / leaving streaming
+  - https://www.formula1.com/en/latest/all.xml    # official F1 news
+  - https://www.motorsport.com/rss/f1/news/       # F1 news, tech, rumours
+  - https://www.the-race.com/feed/                # F1 analysis (+ other series)
+  - https://sportscar365.com/feed/                # GT World Challenge, IMSA, WEC GT3
+  - https://www.motorsport.com/rss/gt/news/       # GT racing
+  - https://www.autosport.com/rss/gt/news/        # GT racing
+  - https://www.dailysportscar.com/feed           # sports-car & GT3 endurance
 
 # ── Authelia ──────────────────────────────────────────────────────────────────
 # SSO + TOTP for the LAN admin apps. The app is an ArgoCD manifest
