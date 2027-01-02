@@ -27,6 +27,13 @@ spec:
   issuerRef:
     name: letsencrypt-dns01
     kind: ClusterIssuer
+  # ECDSA P-256: a much cheaper TLS handshake than RSA-2048 (the first
+  # request to a LAN app). Always = a new key on each renewal; changing this
+  # block re-issues the certificate.
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
   dnsNames:
     - "{{ k3s_apps_public_domain }}"
     - "*.{{ k3s_apps_public_domain }}"
