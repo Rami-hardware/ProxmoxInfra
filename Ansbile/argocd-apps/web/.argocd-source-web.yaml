@@ -1,3 +1,3 @@
 kustomize:
   images:
-  - killx51/rami-dannah-site@sha256:d9d27b633a3d50b60c00534c1bf1a3eaa49159f9ad99f86df07f65c393a4e897
+  - killx51/rami-dannah-site@sha256:f1d60d70129c3acf7317fed33b820e4dd4f1ee3f3f1a3f2c05111d66e6cec0f8
