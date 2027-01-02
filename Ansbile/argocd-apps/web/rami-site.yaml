@@ -1,0 +1,262 @@
+---
+# Rami Dannah portfolio site (~/Documents/land on the owner's desktop): Vue
+# site + small Node server (live chat, /admin inbox, homelab telemetry).
+# Public at https://darkestserver.com through the Cloudflare Tunnel
+# (Terraform/cloudflare/tunnel.tf); LAN clients reach the same name directly
+# (split-horizon DNS). The admin inbox (/admin, /api/admin, /ws/admin) is
+# LAN-only: see the rami-site-admin Ingress.
+#
+# Image: private Docker Hub repo killx51/rami-dannah-site, `latest` digest
+# pinned by Image Updater (web-app.yaml). Secrets are NOT here: roles/k3s_apps
+# (part rami_site) makes the pull secret (dockerhub-killx51) and the app's
+# env Secret (rami-site-env: ADMIN_PASSWORD, GRAFANA_TOKEN) from CI secrets.
+#
+# Not in the Istio mesh (namespace not in k3s_apps_ambient_namespaces): it
+# only talks to Grafana, whose NetworkPolicy lets this namespace in.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rami-site
+  namespace: web
+automountServiceAccountToken: false
+imagePullSecrets:
+  - name: dockerhub-killx51
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rami-site-data
+  namespace: web
+  annotations:
+    # Never prune or delete this claim from ArgoCD: chat history (chat.db).
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  # local-path binds the volume to the node the pod first runs on, hence the
+  # nodeSelector below.
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rami-site
+  namespace: web
+spec:
+  replicas: 1
+  # One writer on the SQLite DB; chat presence lives in memory.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: rami-site
+  template:
+    metadata:
+      labels:
+        app: rami-site
+    spec:
+      serviceAccountName: rami-site
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: gateway-server
+      securityContext:
+        # The image's "node" user.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rami-site
+          image: killx51/rami-dannah-site:latest
+          env:
+            - name: TZ
+              value: Asia/Riyadh
+            - name: HOST
+              value: 0.0.0.0
+            - name: PORT
+              value: "8787"
+            - name: DATA_DIR
+              value: /data
+            # Behind ingress-nginx (and Cloudflare for internet visitors).
+            - name: TRUST_PROXY
+              value: "1"
+            - name: COOKIE_SECURE
+              value: "1"
+            # Grafana by Service name: no ingress, no Authelia in the way.
+            # The token (service account, Viewer) is in rami-site-env.
+            - name: GRAFANA_URL
+              value: http://grafana.monitoring.svc.cluster.local:3000
+            - name: GRAFANA_DS_UID
+              value: prometheus
+          envFrom:
+            - secretRef:
+                name: rami-site-env
+          ports:
+            - name: http
+              containerPort: 8787
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rami-site-data
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rami-site
+  namespace: web
+spec:
+  selector:
+    app: rami-site
+  ports:
+    - name: http
+      port: 8787
+      targetPort: http
+---
+# Public site on the apex. Lives here, not in nginx_services (that template
+# only makes <name>.darkestserver.com hosts). No secretName: ingress-nginx
+# serves its default certificate, the Let's Encrypt wildcard, whose SANs
+# include the apex.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rami-site
+  namespace: web
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+    # Chat WebSockets (/ws/visitor) stay open; the server pings to keep
+    # them alive.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - darkestserver.com
+  rules:
+    - host: darkestserver.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rami-site
+                port:
+                  number: 8787
+---
+# Admin inbox: home LAN only. ingress-nginx takes the client IP for tunnel
+# traffic from X-Forwarded-For (Cloudflare edge, cloudflared pods trusted),
+# so internet visitors get 403 here while LAN clients, which connect
+# directly, keep their 192.168.10.x address. Prefix paths match whole
+# segments: /admin and /admin/..., not /administrator.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rami-site-admin
+  namespace: web
+  annotations:
+    nginx.ingress.kubernetes.io/whitelist-source-range: "192.168.10.0/24"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - darkestserver.com
+  rules:
+    - host: darkestserver.com
+      http:
+        paths:
+          - path: /admin
+            pathType: Prefix
+            backend:
+              service:
+                name: rami-site
+                port:
+                  number: 8787
+          - path: /api/admin
+            pathType: Prefix
+            backend:
+              service:
+                name: rami-site
+                port:
+                  number: 8787
+          - path: /ws/admin
+            pathType: Prefix
+            backend:
+              service:
+                name: rami-site
+                port:
+                  number: 8787
+---
+# A public app: if it is ever compromised it can reach cluster DNS and
+# Grafana, nothing else (no internet, no LAN, no other pods).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rami-site-egress
+  namespace: web
+spec:
+  podSelector:
+    matchLabels:
+      app: rami-site
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app: grafana
+      ports:
+        - protocol: TCP
+          port: 3000

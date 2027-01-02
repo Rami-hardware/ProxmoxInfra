@@ -1,0 +1,31 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web
+  namespace: argocd
+  # The site image is private on Docker Hub: Image Updater reads it with the
+  # dockerhub-killx51 pull secret roles/k3s_apps (part rami_site) keeps in
+  # the argocd namespace.
+  annotations:
+    argocd-image-updater.argoproj.io/image-list: >-
+      site=killx51/rami-dannah-site:latest
+    argocd-image-updater.argoproj.io/site.update-strategy: digest
+    argocd-image-updater.argoproj.io/site.pull-secret: pullsecret:argocd/dockerhub-killx51
+    argocd-image-updater.argoproj.io/write-back-method: git:secret:argocd/git-creds
+    argocd-image-updater.argoproj.io/git-branch: main
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:Rami-hardware/ProxmoxInfra.git
+    targetRevision: main
+    path: Ansbile/argocd-apps/web
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: web
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

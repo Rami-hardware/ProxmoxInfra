@@ -9,6 +9,10 @@ locals {
   # Admin UIs (AdGuard included) are never published here: LAN only.
   tunnel_hostnames = ["jellyfin", "seerr"]
 
+  # The apex itself: the portfolio site (argocd-apps/web). Not in
+  # tunnel_hostnames, whose entries are "<name>.<zone>".
+  tunnel_fqdns = concat([for name in local.tunnel_hostnames : "${name}.${var.zone_name}"], [var.zone_name])
+
   # ingress-nginx (hostNetwork on git + monitoring) behind its ClusterIP.
   # The Let's Encrypt wildcard is its default certificate, so TLS to the
   # origin is verified against the real hostname.
@@ -28,11 +32,11 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
   config = {
     ingress = concat(
       [
-        for name in local.tunnel_hostnames : {
-          hostname = "${name}.${var.zone_name}"
+        for fqdn in local.tunnel_fqdns : {
+          hostname = fqdn
           service  = local.tunnel_origin
           origin_request = {
-            origin_server_name = "${name}.${var.zone_name}"
+            origin_server_name = fqdn
             http2_origin       = true
           }
         }
@@ -78,4 +82,15 @@ import {
 import {
   to = cloudflare_dns_record.tunnel["seerr"]
   id = "46593646510004b325d04d011dcc49df/3fec775d11317f1a03790ee24d3a6d4e"
+}
+
+# Apex -> tunnel. Cloudflare flattens a CNAME at the apex; the zone's MX/TXT
+# records (Email Routing) stay as they are.
+resource "cloudflare_dns_record" "tunnel_apex" {
+  zone_id = data.cloudflare_zone.this.id
+  name    = var.zone_name
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
 }

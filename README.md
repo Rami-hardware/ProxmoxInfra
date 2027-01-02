@@ -62,7 +62,8 @@ LAN apps live at `<app>.lan.darkestserver.com`: AdGuard/Unbound resolve them
 to ingress-nginx (MetalLB `192.168.10.210`), which serves the Let's Encrypt
 wildcard (DNS-01 via Cloudflare) — trusted on every device, nothing to
 install. These names exist only in LAN DNS; public DNS has no record and the
-Cloudflare Tunnel routes only Jellyfin and Seerr (`<app>.darkestserver.com`).
+Cloudflare Tunnel routes only Jellyfin and Seerr (`<app>.darkestserver.com`)
+and the portfolio site on the apex (`darkestserver.com`).
 The old `<app>.homelab.lan` names (internal CA, `http://ca.homelab.lan/ca.crt`)
 redirect to the new ones; Jellyfin, Seerr and Vaultwarden still serve them for
 device apps that have them saved.
@@ -82,6 +83,12 @@ device apps that have them saved.
 | Homarr | <https://homarr.lan.darkestserver.com> | Dashboard (ArgoCD app `homarr-app.yaml`: upstream Helm chart, values inline); the home board is code — `k3s_apps/templates/homarr-board.yml.j2`, UI edits are reverted; login only via Authelia OIDC; live widgets: Sonarr/Radarr calendar, qBittorrent downloads, Seerr requests, Prowlarr indexers, AdGuard DNS stats (keys from the CI secrets `SONARR_API_KEY`, `RADARR_API_KEY`, `OVERSEERR_API_KEY`, `PROWLARR_API_KEY`) |
 | Vaultwarden | <https://vault.lan.darkestserver.com> | Password manager (Bitwarden apps/extensions, LAN only; ArgoCD app in `network`). Login only via Authelia OIDC (SSO_ONLY); the master password still encrypts the vault. No forward auth on the Ingress (the apps call its API directly); `/admin` off |
 | FlareSolverr, Scraparr | — | Cloudflare challenge solver; *arr metrics exporter |
+
+### Web — `web` namespace (gateway-server)
+
+| App | URL | Notes |
+| :--- | :--- | :--- |
+| Portfolio site | <https://darkestserver.com> · public | Private image `killx51/rami-dannah-site` (Docker Hub); live chat, homelab telemetry from Grafana; `/admin` inbox LAN-only |
 
 ### Monitoring — `monitoring` namespace (monitoring-server)
 

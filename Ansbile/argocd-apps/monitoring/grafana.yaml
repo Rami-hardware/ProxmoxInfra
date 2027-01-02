@@ -181,3 +181,27 @@ spec:
     - name: http
       port: 3000
       targetPort: 3000
+---
+# The portfolio site (web namespace) reads PromQL through Grafana's
+# datasource proxy with a Viewer service-account token. Its pod is outside
+# the mesh, so it arrives plaintext on 3000 from its pod IP, which the
+# shared policies (mesh-network-policy) don't allow.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: grafana-from-web
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app: grafana
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: web
+      ports:
+        - protocol: TCP
+          port: 3000
