@@ -51,7 +51,22 @@ access_control:
     # other apps.
     - name: probes
       networks: [10.42.3.0/24]
+    # Home LAN. LAN clients hit the ingress directly, so the IP Authelia sees
+    # is their socket IP (ingress-nginx ignores X-Forwarded-For from them).
+    - name: lan
+      networks: [192.168.10.0/24]
   rules:
+    # Grafana API callers with a service-account token (the land site's
+    # telemetry server): PromQL reads through the datasource proxy only.
+    # Safe to skip the login: Grafana still demands the Bearer token, and
+    # ingress-nginx overwrites Remote-User with Authelia's (empty) answer, so
+    # a client can't forge the auth-proxy user.
+    - domain: ['grafana.homelab.lan', 'grafana.lan.darkestserver.com']
+      networks: [lan]
+      methods: [GET]
+      resources:
+        - '^/api/datasources/proxy/uid/[^/]+/api/v1/(query|query_range)([?].*)?$'
+      policy: bypass
     # The blackbox probes skip the login (they would otherwise follow the
     # redirect to this portal, get 200 and never see an app down) — but only
     # for what they fetch: GET of the landing page (or Tempo's /ready). Every
