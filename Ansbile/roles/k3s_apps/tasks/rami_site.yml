@@ -1,0 +1,74 @@
+---
+# ── Portfolio site (argocd-apps/web/rami-site.yaml) ──────────────────────────
+# The site is an ArgoCD app; this part makes what git can't hold, from CI
+# secrets: the Docker Hub pull secret (private image) in the app's namespace
+# and in argocd (Image Updater checks the registry with it), and the app's
+# env Secret. Without a value the Secret is left alone, so a run without the
+# CI secrets never blanks a working one.
+- name: Create the web namespace
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl create namespace {{ k3s_apps_rami_site_namespace }} \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  changed_when: false
+
+- name: Warn that the site's pull secret was not made
+  ansible.builtin.debug:
+    msg: >-
+      DOCKERHUB_TOKEN is not set, so the Docker Hub pull secret was not
+      created/updated; the site's pod can't pull its private image without it.
+  when: k3s_apps_rami_site_dockerhub_token | length == 0
+
+- name: Create the Docker Hub pull secret
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl -n {{ item }} create secret docker-registry {{ k3s_apps_rami_site_pull_secret }} \
+        --docker-server=https://index.docker.io/v1/ \
+        --docker-username={{ k3s_apps_rami_site_dockerhub_user }} \
+        --docker-password="$DOCKERHUB_TOKEN" \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+    DOCKERHUB_TOKEN: "{{ k3s_apps_rami_site_dockerhub_token }}"
+  loop:
+    - "{{ k3s_apps_rami_site_namespace }}"
+    - argocd
+  when: k3s_apps_rami_site_dockerhub_token | length > 0
+  register: k3s_apps_rami_site_pull
+  changed_when: "'configured' in k3s_apps_rami_site_pull.stdout or 'created' in k3s_apps_rami_site_pull.stdout"
+  no_log: true
+
+- name: Warn that the site's env Secret was not made
+  ansible.builtin.debug:
+    msg: >-
+      RAMI_SITE_ADMIN_PASSWORD / RAMI_SITE_GRAFANA_TOKEN are not set, so
+      Secret rami-site-env was not created/updated; the pod waits for it.
+  when: >-
+    k3s_apps_rami_site_admin_password | length == 0
+    or k3s_apps_rami_site_grafana_token | length == 0
+
+- name: Create the site's env Secret
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      k3s kubectl -n {{ k3s_apps_rami_site_namespace }} create secret generic {{ k3s_apps_rami_site_env_secret }} \
+        --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+        --from-literal=GRAFANA_TOKEN="$GRAFANA_TOKEN" \
+        --dry-run=client -o yaml | k3s kubectl apply -f -
+    executable: /bin/bash
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+    ADMIN_PASSWORD: "{{ k3s_apps_rami_site_admin_password }}"
+    GRAFANA_TOKEN: "{{ k3s_apps_rami_site_grafana_token }}"
+  when:
+    - k3s_apps_rami_site_admin_password | length > 0
+    - k3s_apps_rami_site_grafana_token | length > 0
+  register: k3s_apps_rami_site_env
+  changed_when: "'configured' in k3s_apps_rami_site_env.stdout or 'created' in k3s_apps_rami_site_env.stdout"
+  no_log: true

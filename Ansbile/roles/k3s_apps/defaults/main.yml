@@ -150,6 +150,19 @@ k3s_apps_homarr_news_feeds:
   - https://www.autosport.com/rss/gt/news/        # GT racing
   - https://www.dailysportscar.com/feed           # sports-car & GT3 endurance
 
+# ── Portfolio site ───────────────────────────────────────────────────────────
+# App: argocd-apps/web (public at https://darkestserver.com). tasks/rami_site.yml
+# makes its Secrets from CI secrets DOCKERHUB_TOKEN (read-only Docker Hub PAT
+# for the private image), RAMI_SITE_ADMIN_PASSWORD (/admin login) and
+# RAMI_SITE_GRAFANA_TOKEN (Grafana service account, Viewer).
+k3s_apps_rami_site_namespace: web
+k3s_apps_rami_site_pull_secret: dockerhub-killx51
+k3s_apps_rami_site_env_secret: rami-site-env
+k3s_apps_rami_site_dockerhub_user: killx51
+k3s_apps_rami_site_dockerhub_token: "{{ lookup('env', 'DOCKERHUB_TOKEN') | default('', true) }}"
+k3s_apps_rami_site_admin_password: "{{ lookup('env', 'RAMI_SITE_ADMIN_PASSWORD') | default('', true) }}"
+k3s_apps_rami_site_grafana_token: "{{ lookup('env', 'RAMI_SITE_GRAFANA_TOKEN') | default('', true) }}"
+
 # ── Authelia ──────────────────────────────────────────────────────────────────
 # SSO + TOTP for the LAN admin apps. The app is an ArgoCD manifest
 # (argocd-apps/network/authelia.yaml); this role only creates its secrets

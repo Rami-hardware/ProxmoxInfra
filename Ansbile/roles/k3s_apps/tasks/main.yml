@@ -81,3 +81,7 @@
 - name: "Homarr"
   ansible.builtin.import_tasks: homarr.yml
   tags: [k3s_apps_homarr]
+
+- name: "Portfolio site secrets (the app is argocd-apps/web)"
+  ansible.builtin.import_tasks: rami_site.yml
+  tags: [k3s_apps_rami_site]

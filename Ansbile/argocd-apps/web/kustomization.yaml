@@ -1,0 +1,18 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - rami-site.yaml
+
+# Default-deny ingress + the shared allows (nodes/ingress-nginx, monitoring).
+# The namespace is not in the ambient mesh; the policies still apply.
+components:
+  - ../components/mesh-network-policy
+
+# argocd-image-updater rewrites entries here (newTag/digest) when it detects
+# a new image on the registry side — this is the write-back target.
+images:
+  # Digest of `latest` pinned by Image Updater.
+  - name: killx51/rami-dannah-site
+    newTag: latest

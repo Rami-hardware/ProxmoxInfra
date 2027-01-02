@@ -51,8 +51,16 @@ check_workloads() {
 check_argocd() {
   # Health must be Healthy. OutOfSync is only reported: ArgoCD polls git, so
   # a fresh app push is OutOfSync for a few minutes by design.
-  local apps
+  local apps new
   apps=$(kubectl -n argocd get applications -o json)
+  # Off main, a new app is skipped: CI applies its Application from any
+  # branch, but its path exists only once promoted (apps track main), so on
+  # staging it can only be "app path does not exist". On main that fails.
+  if [ "${GITHUB_REF_NAME:-}" != main ]; then
+    new=$(jq -r '.items[] | select(any((.status.conditions // [])[]; .message | test("app path does not exist"))) | .metadata.name' <<< "$apps")
+    for a in $new; do echo "ArgoCD app $a → skipped: path not on main yet (new app)" >&2; done
+    apps=$(jq --arg new "$new" '.items |= map(select(.metadata.name as $n | ($new | split("\n") | index($n)) | not))' <<< "$apps")
+  fi
   jq -r '.items[] | select(.status.sync.status != "Synced") | "::warning::ArgoCD app \(.metadata.name) is \(.status.sync.status)"' <<< "$apps" >&3
   jq -r '.items[] | select(.status.health.status != "Healthy") | "ArgoCD app \(.metadata.name) is \(.status.health.status)"' <<< "$apps" | grep . && return 1
   # ArgoCD can't read git (e.g. a rejected repo key): apps stay Healthy on

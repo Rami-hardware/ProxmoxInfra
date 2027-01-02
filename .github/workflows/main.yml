@@ -200,6 +200,9 @@ jobs:
       AUTHELIA_ADMIN_PASSWORD_HASH: ${{ secrets.AUTHELIA_ADMIN_PASSWORD_HASH }}
       AUTHELIA_ADMIN_EMAIL: ${{ secrets.AUTHELIA_ADMIN_EMAIL }}
       AUTHELIA_SMTP_PASSWORD: ${{ secrets.AUTHELIA_SMTP_PASSWORD }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      RAMI_SITE_ADMIN_PASSWORD: ${{ secrets.RAMI_SITE_ADMIN_PASSWORD }}
+      RAMI_SITE_GRAFANA_TOKEN: ${{ secrets.RAMI_SITE_GRAFANA_TOKEN }}
   notify:
     name: Notify Discord
     needs: [changes, build-image, testing, Deploy]

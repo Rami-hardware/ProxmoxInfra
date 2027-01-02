@@ -112,6 +112,17 @@ on:
       AUTHELIA_SMTP_PASSWORD:
         # Gmail app password for that account (SMTP). git-k3s job only.
         required: false
+      DOCKERHUB_TOKEN:
+        # Read-only Docker Hub PAT (user killx51) for the private portfolio
+        # site image. git-k3s job only (k3s_apps part rami_site).
+        required: false
+      RAMI_SITE_ADMIN_PASSWORD:
+        # Portfolio site /admin password. git-k3s job only.
+        required: false
+      RAMI_SITE_GRAFANA_TOKEN:
+        # Grafana service-account token (Viewer) for the site's telemetry.
+        # git-k3s job only.
+        required: false
       HOMARR_API_KEY:
         # Homarr API key (repo secret VAULT_HOMARR_API_KEY). Only the git-k3s
         # job gets it: k3s_apps applies the home board through Homarr's API
@@ -587,6 +598,10 @@ jobs:
           AUTHELIA_ADMIN_PASSWORD_HASH: ${{ secrets.AUTHELIA_ADMIN_PASSWORD_HASH }}
           AUTHELIA_ADMIN_EMAIL: ${{ secrets.AUTHELIA_ADMIN_EMAIL }}
           AUTHELIA_SMTP_PASSWORD: ${{ secrets.AUTHELIA_SMTP_PASSWORD }}
+          # roles/k3s_apps (portfolio site: Docker Hub pull secret, app env)
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          RAMI_SITE_ADMIN_PASSWORD: ${{ secrets.RAMI_SITE_ADMIN_PASSWORD }}
+          RAMI_SITE_GRAFANA_TOKEN: ${{ secrets.RAMI_SITE_GRAFANA_TOKEN }}
         run: |
           [ -n "$TAGS" ] && echo "Only roles: $TAGS" || echo "Whole playbook"
           ansible-playbook -i Ansbile/inventory.ini Ansbile/git-k3s-server.yml --vault-password-file ~/.vault_pass ${TAGS:+--tags "$TAGS"}
