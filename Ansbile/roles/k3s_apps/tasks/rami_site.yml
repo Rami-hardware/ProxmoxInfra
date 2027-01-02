@@ -23,15 +23,18 @@
       created/updated; the site's pod can't pull its private image without it.
   when: k3s_apps_rami_site_dockerhub_token | length == 0
 
+# Two auth entries for the same login: the kubelet looks Docker Hub up as
+# https://index.docker.io/v1/, Image Updater as registry-1.docker.io (with
+# only the first it logs "no valid auth entry" and never checks the image).
 - name: Create the Docker Hub pull secret
   ansible.builtin.shell:
     cmd: |
       set -o pipefail
-      k3s kubectl -n {{ item }} create secret docker-registry {{ k3s_apps_rami_site_pull_secret }} \
-        --docker-server=https://index.docker.io/v1/ \
-        --docker-username={{ k3s_apps_rami_site_dockerhub_user }} \
-        --docker-password="$DOCKERHUB_TOKEN" \
-        --dry-run=client -o yaml | k3s kubectl apply -f -
+      auth=$(printf '%s:%s' '{{ k3s_apps_rami_site_dockerhub_user }}' "$DOCKERHUB_TOKEN" | base64 -w0)
+      printf '{"auths":{"https://index.docker.io/v1/":{"auth":"%s"},"https://registry-1.docker.io":{"auth":"%s"}}}' "$auth" "$auth" \
+        | k3s kubectl -n {{ item }} create secret generic {{ k3s_apps_rami_site_pull_secret }} \
+            --type=kubernetes.io/dockerconfigjson --from-file=.dockerconfigjson=/dev/stdin \
+            --dry-run=client -o yaml | k3s kubectl apply -f -
     executable: /bin/bash
   environment:
     KUBECONFIG: /etc/rancher/k3s/k3s.yaml
