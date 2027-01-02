@@ -17,6 +17,12 @@ locals {
   # Jellyfin's web bundles: versioned by a ?<hash> query string (part of the
   # cache key). index.html is not matched.
   jellyfin_web_assets = "starts_with(http.request.uri.path, \"/web/\") and http.request.uri.path.extension in {\"js\" \"css\" \"woff\" \"woff2\"}"
+
+  # Portfolio site on the apex (argocd-apps/web). Live parts (chat
+  # WebSockets, telemetry/admin API, the LAN-only inbox) never cached.
+  site_live = "starts_with(http.request.uri.path, \"/api/\") or starts_with(http.request.uri.path, \"/ws/\") or starts_with(http.request.uri.path, \"/admin\")"
+  # Vite's hashed bundles: a new build gets new names.
+  site_assets = "starts_with(http.request.uri.path, \"/assets/\")"
 }
 
 # The zone's single ruleset for this phase. It existed before this module
@@ -56,6 +62,46 @@ resource "cloudflare_ruleset" "cache" {
         browser_ttl = {
           mode    = "override_origin"
           default = 604800
+        }
+      }
+    },
+    {
+      description = "Site: bypass cache for API, WebSockets and admin"
+      enabled     = true
+      expression  = "(http.host eq \"${var.zone_name}\" and (${local.site_live}))"
+      action      = "set_cache_settings"
+      action_parameters = {
+        cache = false
+      }
+    },
+    {
+      # The origin already sends max-age=31536000, immutable.
+      description = "Site: hashed assets, 1 year at the edge"
+      enabled     = true
+      expression  = "(http.host eq \"${var.zone_name}\" and ${local.site_assets})"
+      action      = "set_cache_settings"
+      action_parameters = {
+        cache = true
+        edge_ttl = {
+          mode    = "override_origin"
+          default = 31536000
+        }
+      }
+    },
+    {
+      # HTML, og.png, the CV: the origin says no-cache (browsers revalidate,
+      # kept as is), but the edge keeps them 5 minutes so visitors don't
+      # wait on the tunnel. A new image is fully live within 5 minutes;
+      # the old hashed bundles stay in the edge cache meanwhile.
+      description = "Site: pages and files, 5 minutes at the edge"
+      enabled     = true
+      expression  = "(http.host eq \"${var.zone_name}\" and not (${local.site_live}) and not ${local.site_assets})"
+      action      = "set_cache_settings"
+      action_parameters = {
+        cache = true
+        edge_ttl = {
+          mode    = "override_origin"
+          default = 300
         }
       }
     }
